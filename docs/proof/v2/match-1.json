@@ -1,0 +1,480 @@
+{
+  "id": "1",
+  "mode": "ai",
+  "phase": "over",
+  "seed": 960944166,
+  "seats": [
+    {
+      "address": "0x9b1649C0a583A548fFd51bF1B048008Ef0750ab9",
+      "name": "e2e-A",
+      "bot": false
+    },
+    {
+      "address": "0xf0694613F60F75FA4A186e969B0DE2153D0FbC1d",
+      "name": "Mempire AI",
+      "bot": true
+    }
+  ],
+  "decked": [
+    true,
+    true
+  ],
+  "wave": 4,
+  "waves": [
+    {
+      "cards": [
+        12,
+        255,
+        4,
+        255
+      ],
+      "spots": [
+        2,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "cards": [
+        1,
+        0,
+        14,
+        23
+      ],
+      "spots": [
+        2,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "cards": [
+        18,
+        11,
+        8,
+        27
+      ],
+      "spots": [
+        2,
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "cards": [
+        12,
+        2,
+        6,
+        7
+      ],
+      "spots": [
+        2,
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "cards": [
+        1,
+        0,
+        4,
+        23
+      ],
+      "spots": [
+        2,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "sealed": [
+    true,
+    true
+  ],
+  "suddenDeath": true,
+  "taunts": [
+    {
+      "wave": 0,
+      "text": "Wave 1 starts now, and your towers are already sweating bullets fr."
+    },
+    {
+      "wave": 1,
+      "text": "Your NVDA tank is thicc, but my ADA splash is about to make it crispy."
+    },
+    {
+      "wave": 2,
+      "text": "Your ETH tank is built different, but my MOODENG is already plotting your tower's downfall, bestie."
+    },
+    {
+      "wave": 3,
+      "text": "Your WIF swarm is cute, but my BRETT is about to make it hat-less."
+    },
+    {
+      "wave": 4,
+      "text": "Wave 5 and the scoreboard's still 0-0, so grab a snack, this is gonna be a slow one."
+    }
+  ],
+  "emotes": [
+    {
+      "seat": 0,
+      "emote": "lfg",
+      "at": 1797265537794
+    },
+    {
+      "seat": 1,
+      "emote": "lfg",
+      "at": 1797265539506
+    }
+  ],
+  "txs": [
+    {
+      "label": "createMatch",
+      "hash": "0x5637ade9d79a148a5aeab32d9eb594e42046dd473317e6ef7f873a6fad1ed6a4",
+      "gas": 680058,
+      "at": 1797265444158
+    },
+    {
+      "label": "e2e-A's deck (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0x4861cb9333bb59a11639d7687c6fccce458efbabb46abee037edf01d50ec3f0e",
+      "gas": 6255956,
+      "at": 1797265466382
+    },
+    {
+      "label": "AI deck (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0x5d03f2dcd1cbf33344e4c09c0ddf6a18adadb267a13697ef3bb1ef8d95694d96",
+      "gas": 6184179,
+      "at": 1797265479668
+    },
+    {
+      "label": "e2e-A opted the coach in (ACL grant)",
+      "hash": "0xbffd5d83b1ed11dcc039b835f691eb68941f5e18570aee5445ba5651eb8b5626",
+      "gas": 882186,
+      "at": 1797265537793
+    },
+    {
+      "label": "wave 1: AI seal (encrypted)",
+      "hash": "0xab37e2128d6e5d44cc3dec704ea42e01f9c7a58d52f7da1d375997fc11c830ad",
+      "gas": 841314,
+      "at": 1797265551897
+    },
+    {
+      "label": "wave 1: e2e-A's seal (encrypted) + FHE resolve",
+      "hash": "0x4235e5b4e41ebfb2e71e8ac95fb1b1da9320ecab20961b898c8537689da41da5",
+      "gas": 8871819,
+      "at": 1797265635547
+    },
+    {
+      "label": "wave 1: reveal (KMS proof)",
+      "hash": "0x58648dab92d59994dc5360fc7ce33440610c9f91138e156df4494b1af8218b82",
+      "gas": 671440,
+      "at": 1797265659546
+    },
+    {
+      "label": "wave 2: AI seal (encrypted)",
+      "hash": "0x096c85fcd0d760ed847aa00028b4ff0c28f3679b048831b037cecb8dc1699979",
+      "gas": 645498,
+      "at": 1797265694933
+    },
+    {
+      "label": "wave 2: e2e-A's seal (encrypted) + FHE resolve",
+      "hash": "0x4f4303f375cd49b70f308e06d9a25075ac6741aeac6ff467d9937edf02b75692",
+      "gas": 7892631,
+      "at": 1797265707636
+    },
+    {
+      "label": "wave 2: reveal (KMS proof)",
+      "hash": "0xba7782ff501951684b7f955608b6c0bdc1d5093e4952de911a2ad9b225521b8c",
+      "gas": 671452,
+      "at": 1797265755394
+    },
+    {
+      "label": "wave 3: AI seal (encrypted)",
+      "hash": "0x1cd975a58b4caa45555137878e6a25493b66dbdf83038a8281fba883caa14331",
+      "gas": 645486,
+      "at": 1797265790062
+    },
+    {
+      "label": "wave 3: e2e-A's seal (encrypted) + FHE resolve",
+      "hash": "0x7baf7a2b1cd1c716341806a484e6d4ac411f9e19a1f436263e81f710aa38571d",
+      "gas": 7892607,
+      "at": 1797265803778
+    },
+    {
+      "label": "wave 3: reveal (KMS proof)",
+      "hash": "0x47f2888786309a92813fa3b39dabf97165a153a05cf2008e27458de9e29d2bea",
+      "gas": 671476,
+      "at": 1797265828391
+    },
+    {
+      "label": "wave 4: AI seal (encrypted)",
+      "hash": "0xf444c9a3ad30c4e47dea243cb63c07a34c170357c91aaea8ecf92d81c809d8e0",
+      "gas": 645510,
+      "at": 1797265863864
+    },
+    {
+      "label": "wave 4: e2e-A's seal (encrypted) + FHE resolve",
+      "hash": "0xc0a0b2a014f5cc8852dad38f2c9435ee402f2c6d462812a1afaf7abe63594ca7",
+      "gas": 7892635,
+      "at": 1797265877359
+    },
+    {
+      "label": "wave 4: reveal (KMS proof)",
+      "hash": "0xa7c41a4e0f5384a3f327109f796154912eb09a6a336703e6570a6b3d6099f82e",
+      "gas": 657126,
+      "at": 1797265897368
+    },
+    {
+      "label": "crowns level: sudden death",
+      "hash": "0x5e9a492fc9884443606221c2843deb6b8f6f328ccdd364dd73d10708eefff47b",
+      "gas": 44692,
+      "at": 1797265925546
+    },
+    {
+      "label": "wave 5: AI seal (encrypted)",
+      "hash": "0xa079e61d260ac868dc883e72179763b4b13e9474a3821ce0273be7639c8f9434",
+      "gas": 645486,
+      "at": 1797265958324
+    },
+    {
+      "label": "wave 5: e2e-A's seal (encrypted) + FHE resolve",
+      "hash": "0x8d5857da3480a471306c88bad5fb950c7c2184f47c0e56b877410f827d445967",
+      "gas": 7892635,
+      "at": 1797265971550
+    },
+    {
+      "label": "wave 5: reveal (KMS proof)",
+      "hash": "0x1428567a9a7d3379f459f12d41acbf3459a80a63070fc13925a5db1877634fa5",
+      "gas": 657126,
+      "at": 1797265982978
+    },
+    {
+      "label": "settle (+ FHE-random Gems to the winner)",
+      "hash": "0xdd441a372a4c17d6d86d4eca2a5ac94a8a5d4be53cc8c7419a73f362530c0672",
+      "gas": 1949026,
+      "at": 1797265996876
+    },
+    {
+      "label": "e2e-A's chest (FHE random, KMS proof)",
+      "hash": "0x7c7e2761bc978b09a7773ca3f64fce23b47c8c90ea8f8578cfa242aed33b0bff",
+      "gas": 525959,
+      "at": 1797266009855
+    }
+  ],
+  "createdAt": 1797265438711,
+  "matchId": "1",
+  "result": {
+    "winner": 0,
+    "crowns": [
+      0,
+      0
+    ],
+    "finalHash": "0x0000000000000000000000000000000000000000000000000000000038ed06b8"
+  },
+  "chest": {
+    "card": 31,
+    "rarity": 0
+  },
+  "contract": "0x5aED373b7dac38Ffb780151472Bebc5d603E33Ae",
+  "chainId": 11155111,
+  "aiDeck": [
+    8,
+    14,
+    7,
+    23,
+    6,
+    25,
+    27,
+    4
+  ],
+  "aiDecisions": [
+    {
+      "wave": 0,
+      "hand": [
+        4,
+        25,
+        14,
+        27
+      ],
+      "next": 23,
+      "plan": "back up left"
+    },
+    {
+      "wave": 1,
+      "hand": [
+        23,
+        25,
+        14,
+        27
+      ],
+      "next": 8,
+      "plan": "back up left, support left"
+    },
+    {
+      "wave": 2,
+      "hand": [
+        6,
+        25,
+        8,
+        27
+      ],
+      "next": 7,
+      "plan": "lead left, support left"
+    },
+    {
+      "wave": 3,
+      "hand": [
+        6,
+        25,
+        7,
+        4
+      ],
+      "next": 14,
+      "plan": "lead left, support left"
+    },
+    {
+      "wave": 4,
+      "hand": [
+        14,
+        25,
+        23,
+        4
+      ],
+      "next": 8,
+      "plan": "back up left, support left"
+    }
+  ],
+  "coach": [
+    {
+      "seat": 0,
+      "wave": 0,
+      "hand": [
+        0,
+        12,
+        26,
+        18
+      ],
+      "next": 1,
+      "tip": {
+        "wave": 0,
+        "plays": [
+          {
+            "slot": 1,
+            "spot": 2
+          }
+        ],
+        "text": "Play NVDA from slot 2 at the left bridge to open. It is a sturdy, steady fighter that gives you solid value early while you read the opponent's first move.",
+        "source": "haiku"
+      }
+    },
+    {
+      "seat": 0,
+      "wave": 1,
+      "hand": [
+        0,
+        1,
+        26,
+        18
+      ],
+      "next": 11,
+      "tip": {
+        "wave": 1,
+        "plays": [
+          {
+            "slot": 1,
+            "spot": 2
+          },
+          {
+            "slot": 0,
+            "spot": 1
+          }
+        ],
+        "text": "Play ETH from slot 2 at the left bridge first, then follow with BTC from slot 1 at left mid. Their left tower is the weakest at 1335 HP, so this two-card push targets it while keeping your hand solid.",
+        "source": "haiku"
+      }
+    },
+    {
+      "seat": 0,
+      "wave": 2,
+      "hand": [
+        5,
+        11,
+        26,
+        18
+      ],
+      "next": 2,
+      "tip": {
+        "wave": 2,
+        "plays": [
+          {
+            "slot": 3,
+            "spot": 2
+          },
+          {
+            "slot": 1,
+            "spot": 1
+          }
+        ],
+        "text": "Play WIF at the left bridge first, then follow with TSLA at left mid. The opponent's left tower is down to 972 HP, so this pushes quickly while keeping the lane under pressure.",
+        "source": "haiku"
+      }
+    },
+    {
+      "seat": 0,
+      "wave": 3,
+      "hand": [
+        5,
+        12,
+        26,
+        2
+      ],
+      "next": 1,
+      "tip": {
+        "wave": 3,
+        "plays": [
+          {
+            "slot": 1,
+            "spot": 2
+          },
+          {
+            "slot": 3,
+            "spot": 1
+          }
+        ],
+        "text": "Play NVDA from slot 2 at the left bridge, then SOL from slot 4 at left mid. Their left tower is the weakest at 972 HP, so pressure there sets up a crown.",
+        "source": "haiku"
+      }
+    },
+    {
+      "seat": 0,
+      "wave": 4,
+      "hand": [
+        5,
+        1,
+        26,
+        0
+      ],
+      "next": 18,
+      "tip": {
+        "wave": 4,
+        "plays": [
+          {
+            "slot": 1,
+            "spot": 2
+          },
+          {
+            "slot": 3,
+            "spot": 1
+          }
+        ],
+        "text": "Play ETH at the left bridge first, then follow with BTC at left mid. Their left tower sits at 972 HP, the weakest target on the board, so pressure there can take it down quickly.",
+        "source": "haiku"
+      }
+    }
+  ],
+  "savedAt": "2026-12-14T16:33:30.101Z"
+}
