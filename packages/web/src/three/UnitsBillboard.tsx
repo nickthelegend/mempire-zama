@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { artFor, textureFor, warmArt } from './unitArt';
+import { FRAME, artFor, frameView, setFrame, sheetFor, textureFor, warmArt } from './unitArt';
 import { makeAlphaMask } from './unitMask';
 import { FP } from '../sim/fixed';
 import { Archetype } from '../sim/types';
@@ -145,6 +145,12 @@ interface LiveUnit {
   recoilZ: number;
   baseTint: THREE.Color;
   hex: string;
+  /**
+   * Sprite-sheet animation. `frames` is this unit's own view of its coin's sheet (null until the sheet loads, and
+   * for good if it can't, in which case the card art stays and only the procedural motion plays). Walk frames
+   * advance with distance walked, so feet never slide; attack frames follow the sim's cooldown.
+   */
+  anim: { frames: THREE.Texture | null; frame: number; scale: number };
 }
 
 function disposeUnit(lu: LiveUnit): void {
@@ -156,6 +162,7 @@ function disposeUnit(lu: LiveUnit): void {
   lu.shadowMat.dispose();
   (lu.ring.material as THREE.Material).dispose();
   lu.barFillMat.dispose();
+  lu.anim.frames?.dispose();
   ((lu.bar.children[0] as THREE.Mesh).material as THREE.Material).dispose();
 }
 
@@ -210,6 +217,7 @@ export function UnitsBillboard() {
     for (const c of [...playerDeck, ...botDeck]) mints.add(c.coinId);
     for (const mint of mints) {
       void warmArt(artFor(mint).url);
+      sheetFor(mint);
     }
     // Keyed on the decks rather than on mount: this component mounts with the
     // battle scene, which can be a frame ahead of the opponent's deck arriving
@@ -255,8 +263,23 @@ export function UnitsBillboard() {
     // arrives a beat late is far less jarring than one that arrives as a
     // rectangle. Resolving to null (art that needs no keying) shows it too.
     sprite.visible = false;
-    void warmArt(url).then(() => { sprite.visible = true; })
-      .catch(() => { sprite.visible = true; });
+    // Prefer the animated sheet; fall back to the still card art if the sheet is missing.
+    const anim: LiveUnit['anim'] = { frames: null, frame: -1, scale: 1 };
+    const sheet = sheetFor(coinId);
+    void sheet.ok.then((ok) => {
+      if (ok) {
+        anim.frames = frameView(sheet.tex);
+        // A sheet frame leaves room for the widest strike pose, so the body is a little smaller in its cell
+        // than on the card; scale it back up to the card's on-board size.
+        anim.scale = 1.14;
+        mat.map = anim.frames;
+        mat.alphaMap = null;
+        mat.needsUpdate = true;
+        sprite.visible = true;
+        return;
+      }
+      return warmArt(url).then(() => { sprite.visible = true; });
+    }).catch(() => { sprite.visible = true; });
     group.add(sprite);
 
     const shadowMat = new THREE.MeshBasicMaterial({
@@ -313,7 +336,7 @@ export function UnitsBillboard() {
       phase: 0, strideDist: 0, speed: 0,
       lastCooldown: u.cooldown, cycle: 0, strike: 0, strikeHold: 0, landPunch: 0,
       facing: 1, recoilX: 0, recoilZ: 0,
-      baseTint: tint.clone(), hex,
+      baseTint: tint.clone(), hex, anim,
     };
   };
 
@@ -368,7 +391,7 @@ export function UnitsBillboard() {
       lu.speed += (instant - lu.speed) * (1 - Math.exp(-dt * 6));
 
       // Stride advances with distance covered, so a slow unit does not moonwalk.
-      lu.phase += lu.speed * dt * 4.4;
+      lu.phase += lu.speed * dt * (lu.anim.frames ? 10 : 4.4);
 
       // ── where this unit is aiming ─────────────────────────────────────────
       // Both for facing and for throwing the strike's sparks at something real.
@@ -503,11 +526,26 @@ export function UnitsBillboard() {
       lu.recoilZ *= recoilDecay;
 
       // ── the animation ─────────────────────────────────────────────────────
-      const h = lu.height;
+      const h = lu.height * lu.anim.scale;
       // Gait blends in with speed rather than switching on — the last of the
       // step-function behaviour that made units judder.
       const gait = Math.min(1, lu.speed / 1.6);
-      const bob = Math.abs(Math.sin(lu.phase)) * gait;
+      const bob = Math.abs(Math.sin(lu.phase)) * gait * (lu.anim.frames ? 0.6 : 1);
+
+      // ── sprite frame ─────────────────────────────────────────────────────
+      // Attack frames win while engaged: strike at the hit, follow-through as it recovers, wind-up as the next
+      // blow charges, a ready stance in between. Otherwise the walk cycle, locked to the stride phase so the
+      // contact frames land on the bob's low point; standing still holds the ready stance.
+      if (lu.anim.frames) {
+        let f: number;
+        if (strikeCurve > 0.45) f = FRAME.strike;
+        else if (lu.strike > 0.02) f = FRAME.follow;
+        else if (windup > 0.2) f = FRAME.windup;
+        else if (u.state === 'attack') f = FRAME.ready;
+        else if (gait > 0.15) f = FRAME.walk0 + (Math.floor((lu.phase + Math.PI / 4) / (Math.PI / 2)) % 4);
+        else f = FRAME.ready;
+        if (f !== lu.anim.frame) { lu.anim.frame = f; setFrame(lu.anim.frames, f); }
+      }
       const breathe = Math.sin(performance.now() / 620 + lu.group.position.x) * 0.012;
       // Squash on the down-beat of the stride: the classic weight cue, and the
       // single biggest thing that stops a billboard reading as a sticker.
@@ -567,7 +605,7 @@ export function UnitsBillboard() {
       // a roll in screen space. A static image that rocks reads as momentum,
       // which is most of what a walk cycle communicates at this size. The strike
       // rolls the other way, into the blow.
-      const lean = gait * 0.09;
+      const lean = gait * (lu.anim.frames ? 0.04 : 0.09);
       lu.sprite.rotateZ(
         -lean * Math.sin(lu.phase * 0.5)
         - faceSign * (strikeCurve * 0.24 - windup * 0.1),

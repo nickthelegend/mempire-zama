@@ -1,4 +1,5 @@
 import { Card } from "./kit.tsx";
+import { Fighter } from "./Fighter.tsx";
 import { ARCHETYPES, FP, TICKS_PER_SEC, TRAITS } from "../sim/index.ts";
 import { ARCHETYPE_COST, ARCHETYPE_NAMES, ROSTER } from "../lib/roster.ts";
 
@@ -41,6 +42,7 @@ export function CardSheet({ id, onClose, owned }: { id: number; onClose: () => v
               </div>
             </div>
           </div>
+          <Fighter ticker={c.ticker} />
           <p className="small" style={{ lineHeight: 1.45 }}>{ROLE[c.archetype]}</p>
           <div className="cs-stats">
             {stats.map(([k, v]) => <div key={k} className="well"><span className="dim small">{k}</span><b>{v}</b></div>)}

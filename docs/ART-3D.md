@@ -25,3 +25,19 @@ Style line used in every prompt:
 
 Files: `packages/web/public/ui/*.webp` and `packages/web/public/art/card_*.webp` (same names as before, so no code
 changed). Generated with ChatGPT as grid sheets and cut apart by script. 3D art generated with ChatGPT.
+
+## Fighter sprite sheets
+
+Every one of the 32 fighters has a walk-and-fight sheet at `packages/web/public/art/sprites/<ticker>.webp`: a 4x2
+atlas of 256x320 frames, facing right. Row 1 is a 4-frame walk cycle (contact, passing, contact, passing); row 2 is
+ready, wind-up, strike (with a small swoosh) and follow-through. Each sheet was generated with ChatGPT from the
+fighter's own card art (uploaded as the reference, same clay style line), then cut by script: every frame of a sheet
+gets one shared scale and its feet are pinned to the same point in the cell, so switching frames never shifts the
+body.
+
+- **Arena** (`three/UnitsBillboard.tsx`): walk frames advance with the stride phase (distance walked, so feet don't
+  slide); attack frames follow the simulation's cooldown: wind-up as the next blow charges, strike on the hit,
+  follow-through as it recovers, ready stance in between. The existing squash, bob, lean, hit-stop and recoil still
+  play on top. If a sheet fails to load, the unit falls back to its card art.
+- **Card sheet** (`components/Fighter.tsx`): the fighter walks in and attacks on a loop; reduced motion shows the
+  ready pose.
