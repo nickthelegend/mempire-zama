@@ -20,8 +20,8 @@ counter what they see. Mempire moves the whole hidden-information part of the ga
 - **Waves are sealed, not turn-based.** Each wave both players seal up to two drops at once (slot + spot in one encrypted
   byte). Nobody sees a drop before both have committed, so nobody can counter-play what they saw.
 - **The contract picks the card with `FHE.select` over your hand slots**, refills from the encrypted queue, and only then
-  publishes the card + spot of each drop, with a KMS proof the contract checks (`FHE.checkSignatures`). Unplayed cards stay
-  secret forever.
+  publishes the card + spot of each drop, with a KMS proof the contract checks (`FHE.checkSignatures`). Your unplayed cards
+  stay secret forever. (The AI seat publishes its own deck in its proof file after the match, so anyone can audit its play.)
 - **The battle is deterministic.** Anyone can replay the revealed drops through the open-source sim and get the exact
   final-state hash the contract settled. The app's Verify page does this straight from the chain.
 

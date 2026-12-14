@@ -23,7 +23,7 @@ Sepolia, encrypted with the Zama Protocol:
 - Waves are sealed: both players commit up to two drops (slot + spot, one encrypted byte each) before anything is revealed,
   so nobody can counter what they saw.
 - The contract resolves the drop with `FHE.select` over the hand and publishes only the played card and spot, with a KMS
-  proof checked by `FHE.checkSignatures`. Unplayed cards stay secret forever.
+  proof checked by `FHE.checkSignatures`. A player's unplayed cards stay secret forever (the AI seat publishes its own deck in its proof file after the match, so its play can be audited).
 - The battle is deterministic. Anyone can replay the revealed drops through the open-source sim and get the final-state
   hash the contract settled; the app's Verify page does it from chain data.
 

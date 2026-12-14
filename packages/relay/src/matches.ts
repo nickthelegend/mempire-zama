@@ -147,7 +147,9 @@ export function createMatches() {
         chainId: DOMAIN.chainId,
         aiDeck: it.m.mode === "ai" ? it.aiDeck : undefined,
         aiDecisions: it.aiLog,
-        coach: it.coachLog,
+        // Only that a tip was given: the hand the coach read, and the tip that names its cards, are the player's secret
+        // (they consented to the coach reading it, not to publication).
+        coach: it.coachLog.map(({ seat, wave, tip }) => ({ seat, wave, source: tip.source })),
         savedAt: new Date().toISOString(),
       };
       writeFileSync(join(PROOF_DIR, `match-${it.m.matchId}.json`), JSON.stringify(out, null, 2) + "\n");
@@ -376,6 +378,21 @@ export function createMatches() {
     }
   }
 
+  /** A finished match from an earlier relay process, served from its proof file (public fields only). */
+  function archived(id: string): MatchView {
+    if (!/^\d{1,9}$/.test(String(id))) throw new Error("Match not found");
+    let raw: string;
+    try {
+      raw = readFileSync(join(PROOF_DIR, `match-${id}.json`), "utf8");
+    } catch {
+      throw new Error("Match not found");
+    }
+    const p = JSON.parse(raw) as Match & { aiDeck?: unknown; aiDecisions?: unknown; coach?: unknown; contract?: string; savedAt?: string; chainId?: number };
+    if (p.contract && !same(p.contract, DOMAIN.verifyingContract)) throw new Error("Match not found");
+    const { aiDeck: _d, aiDecisions: _a, coach: _c, contract: _k, savedAt: _s, chainId: _i, ...m } = p;
+    return m as Match;
+  }
+
   function view(it: Internal, requester?: string): MatchView {
     if (!requester || !coach) return it.m;
     const seat = it.m.seats.findIndex((s) => !s.bot && s.address !== zeroAddress && same(s.address, requester));
@@ -534,7 +551,8 @@ export function createMatches() {
     },
 
     get(id: string, requester?: string): MatchView {
-      return view(get(id), requester);
+      if (matches.has(String(id))) return view(get(id), requester);
+      return archived(id);
     },
 
     list(address: string) {

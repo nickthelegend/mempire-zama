@@ -352,128 +352,27 @@
     {
       "seat": 0,
       "wave": 0,
-      "hand": [
-        0,
-        12,
-        26,
-        18
-      ],
-      "next": 1,
-      "tip": {
-        "wave": 0,
-        "plays": [
-          {
-            "slot": 1,
-            "spot": 2
-          }
-        ],
-        "text": "Play NVDA from slot 2 at the left bridge to open. It is a sturdy, steady fighter that gives you solid value early while you read the opponent's first move.",
-        "source": "haiku"
-      }
+      "source": "haiku"
     },
     {
       "seat": 0,
       "wave": 1,
-      "hand": [
-        0,
-        1,
-        26,
-        18
-      ],
-      "next": 11,
-      "tip": {
-        "wave": 1,
-        "plays": [
-          {
-            "slot": 1,
-            "spot": 2
-          },
-          {
-            "slot": 0,
-            "spot": 1
-          }
-        ],
-        "text": "Play ETH from slot 2 at the left bridge first, then follow with BTC from slot 1 at left mid. Their left tower is the weakest at 1335 HP, so this two-card push targets it while keeping your hand solid.",
-        "source": "haiku"
-      }
+      "source": "haiku"
     },
     {
       "seat": 0,
       "wave": 2,
-      "hand": [
-        5,
-        11,
-        26,
-        18
-      ],
-      "next": 2,
-      "tip": {
-        "wave": 2,
-        "plays": [
-          {
-            "slot": 3,
-            "spot": 2
-          },
-          {
-            "slot": 1,
-            "spot": 1
-          }
-        ],
-        "text": "Play WIF at the left bridge first, then follow with TSLA at left mid. The opponent's left tower is down to 972 HP, so this pushes quickly while keeping the lane under pressure.",
-        "source": "haiku"
-      }
+      "source": "haiku"
     },
     {
       "seat": 0,
       "wave": 3,
-      "hand": [
-        5,
-        12,
-        26,
-        2
-      ],
-      "next": 1,
-      "tip": {
-        "wave": 3,
-        "plays": [
-          {
-            "slot": 1,
-            "spot": 2
-          },
-          {
-            "slot": 3,
-            "spot": 1
-          }
-        ],
-        "text": "Play NVDA from slot 2 at the left bridge, then SOL from slot 4 at left mid. Their left tower is the weakest at 972 HP, so pressure there sets up a crown.",
-        "source": "haiku"
-      }
+      "source": "haiku"
     },
     {
       "seat": 0,
       "wave": 4,
-      "hand": [
-        5,
-        1,
-        26,
-        0
-      ],
-      "next": 18,
-      "tip": {
-        "wave": 4,
-        "plays": [
-          {
-            "slot": 1,
-            "spot": 2
-          },
-          {
-            "slot": 3,
-            "spot": 1
-          }
-        ],
-        "text": "Play ETH at the left bridge first, then follow with BTC at left mid. Their left tower sits at 972 HP, the weakest target on the board, so pressure there can take it down quickly.",
-        "source": "haiku"
-      }
+      "source": "haiku"
     }
   ],
   "savedAt": "2026-12-14T16:33:30.101Z"

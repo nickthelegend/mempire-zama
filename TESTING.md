@@ -26,7 +26,8 @@ Full transaction lists: [docs/proof/v2/e2e-v2.json](docs/proof/v2/e2e-v2.json).
 
 22 transactions, 63.7M gas. 4 waves ended 0–0 on crowns, so a 5th sudden-death wave ran; seat 0 won on tower damage.
 The coach was opted in with a signed consent (ACL grant tx `0xbffd5d83b1…`); Claude Haiku tipped all 5 waves, and the tips
-were only returned to that seat.
+were only returned to that seat. (The tip texts kept in `e2e-v2.json` belong to the test account `e2e-A`; real players'
+proof files record only that a tip was given.)
 
 | Step | Gas |
 |---|---|
@@ -64,4 +65,38 @@ All saved matches (v1 match 2, v2 matches 1 and 2) replay through `@mempire/sim`
 
 ## Sepolia: played in the browser
 
-<!-- BROWSER_BATTLE -->
+### Match 3: a real player in Chrome against the Emperor AI
+
+Played through the web app (headless Chrome, 390×844, the same build as the hosted site) against the hosted relay on
+Dec 14. The browser made its own key, encrypted its deck and every seal, and user-decrypted its hand each wave through the
+Zama KMS (5.2 s for the first hand). 4 waves, the AI won 0–1 on crowns.
+The app's Verify page then read the match straight from the contract, replayed it in the browser and matched the settled
+final hash `0x…d143ae35`, the winner and the crowns. Proof file: [docs/proof/browser/match-3.json](docs/proof/browser/match-3.json).
+
+| Step | Tx | Gas |
+|---|---|---|
+| createMatch | [`0x4cf1c764…`](https://sepolia.etherscan.io/tx/0x4cf1c764b39fadc9933a901a33e3a73800b51e1db4d88d6a97f41cb2521b7787) | 582,150 |
+| AI deck (encrypted, FHE dedupe + shuffle + deal) | [`0x6dabe3af…`](https://sepolia.etherscan.io/tx/0x6dabe3af3e20d80cae3c3ad3c78c295e36f36ad061ef832ece2d2e8c6294ecb9) | 6,255,860 |
+| Tester's deck (encrypted, FHE dedupe + shuffle + deal) | [`0x25688a25…`](https://sepolia.etherscan.io/tx/0x25688a25908e55c52285a54c7e87cf4e09cd2354571e0afea0059a4636448123) | 6,184,175 |
+| wave 1: AI seal (encrypted) | [`0xb09630c5…`](https://sepolia.etherscan.io/tx/0xb09630c5a087a146eccc50af7accee3a10f40bb260f4bfbc7b80d4fa8b40cb85) | 841,326 |
+| wave 1: Tester's seal (encrypted) + FHE resolve | [`0xa98f1de8…`](https://sepolia.etherscan.io/tx/0xa98f1de88d045e71200a7ad2e2f8ddda5154bcf6b3f9f4791f92bcf071f5ae24) | 8,290,509 |
+| wave 1: reveal (KMS proof) | [`0xeead8878…`](https://sepolia.etherscan.io/tx/0xeead887891ce46d71aeca269e049fc84d69df10d2425e4eb19491dab3958966a) | 671,416 |
+| wave 2: AI seal (encrypted) | [`0xd12873be…`](https://sepolia.etherscan.io/tx/0xd12873be4e2e4635987f0f1f5540b635d1d00ca173229779c2e0eb5e6799f4d8) | 645,510 |
+| wave 2: Tester's seal (encrypted) + FHE resolve | [`0x202640de…`](https://sepolia.etherscan.io/tx/0x202640de0033345fcf759cb385e20e3b5e83486ca13b50b5cdf8907ee849089a) | 7,311,333 |
+| wave 2: reveal (KMS proof) | [`0x0f490d3f…`](https://sepolia.etherscan.io/tx/0x0f490d3f9799cced2ca87eefd8a379e9649f2709ceeb9fb8219a838488032568) | 671,440 |
+| wave 3: AI seal (encrypted) | [`0xc30331a0…`](https://sepolia.etherscan.io/tx/0xc30331a08bdd592c141b9b8bcbb2c059f716c5711749e44f602032eaacbddddd) | 645,474 |
+| wave 3: Tester's seal (encrypted) + FHE resolve | [`0xb096faa2…`](https://sepolia.etherscan.io/tx/0xb096faa2ff0dc39df2eb2cf8f8347156d4fb3d985b77bcfeaeeb958efe7bf435) | 7,311,297 |
+| wave 3: reveal (KMS proof) | [`0xf49e7800…`](https://sepolia.etherscan.io/tx/0xf49e78003d2509a85cff4886c09c40442628dbb3d3182a9bf410ad9c97834e9f) | 671,428 |
+| wave 4: AI seal (encrypted) | [`0x60098328…`](https://sepolia.etherscan.io/tx/0x6009832815817264be58945a554fe506b7ce7e9294f7ae4a009a88729e885d71) | 645,486 |
+| wave 4: Tester's seal (encrypted) + FHE resolve | [`0xb4463c3f…`](https://sepolia.etherscan.io/tx/0xb4463c3f5a9ec246cb514e2b23e503c655a2e2c1530b1f630cfb8a9a41e2012f) | 7,311,325 |
+| wave 4: reveal (KMS proof) | [`0x2d65d2d9…`](https://sepolia.etherscan.io/tx/0x2d65d2d9150198e6cfb331193bd8fb26bb33da0afe3103a4a1163269214808e5) | 657,102 |
+| settle (+ FHE-random Gems to the winner) | [`0x3fb7e52b…`](https://sepolia.etherscan.io/tx/0x3fb7e52bf1d9c32514c75c2b95334767b757c3f6a9aa28a1e9db019319d9d516) | 2,053,714 |
+| AI chest (FHE random, KMS proof) | [`0xe76ce7bd…`](https://sepolia.etherscan.io/tx/0xe76ce7bddcffd754ab906328ef58ce7faabfa4f35e00d18b7265cc4f7b07e657) | 525,947 |
+
+17 transactions, 51,275,492 gas in total.
+
+Bugs found and fixed from this run: the first-battle tip covered the drop zone (moved to the top unless a spell is picked);
+the wave countdown kept running after both sides sealed (hidden now); a relay restart lost finished matches (now served
+from their proof files); and the relay's proof files logged the coach's view of the player's hand and its tips (now they
+record only that a tip was given; the existing match-1 proof was scrubbed the same way).
+

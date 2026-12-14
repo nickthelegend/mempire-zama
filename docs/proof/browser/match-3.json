@@ -1,0 +1,279 @@
+{
+  "id": "3",
+  "mode": "ai",
+  "phase": "over",
+  "seed": 4025427888,
+  "seats": [
+    {
+      "address": "0x2E45d5Aa0A2d3cA79FB228407cDeE2020BF73d6C",
+      "name": "Tester",
+      "bot": false
+    },
+    {
+      "address": "0xf0694613F60F75FA4A186e969B0DE2153D0FbC1d",
+      "name": "Mempire AI",
+      "bot": true
+    }
+  ],
+  "decked": [
+    true,
+    true
+  ],
+  "wave": 3,
+  "waves": [
+    {
+      "cards": [
+        11,
+        255,
+        31,
+        20
+      ],
+      "spots": [
+        6,
+        0,
+        2,
+        1
+      ]
+    },
+    {
+      "cards": [
+        0,
+        255,
+        22,
+        19
+      ],
+      "spots": [
+        6,
+        0,
+        2,
+        1
+      ]
+    },
+    {
+      "cards": [
+        1,
+        255,
+        15,
+        29
+      ],
+      "spots": [
+        3,
+        0,
+        2,
+        1
+      ]
+    },
+    {
+      "cards": [
+        26,
+        255,
+        28,
+        20
+      ],
+      "spots": [
+        4,
+        0,
+        4,
+        4
+      ]
+    }
+  ],
+  "sealed": [
+    true,
+    true
+  ],
+  "suddenDeath": false,
+  "taunts": [
+    {
+      "wave": 0,
+      "text": "Wave 1 starts now, and my DOGE is already doing the wiggle. Bring your best, bestie."
+    },
+    {
+      "wave": 1,
+      "text": "Bro, your TSLA better have brakes, because I'm about to drive right over your tower lineup."
+    },
+    {
+      "wave": 2,
+      "text": "Your BTC is cute, but my POPCAT just popped your crown lead. Wave 3 is mine."
+    },
+    {
+      "wave": 3,
+      "text": "Your ETH tank can't carry you forever, bestie. My crowns are stacking, so bring your A-game."
+    }
+  ],
+  "emotes": [],
+  "txs": [
+    {
+      "label": "createMatch",
+      "hash": "0x4cf1c764b39fadc9933a901a33e3a73800b51e1db4d88d6a97f41cb2521b7787",
+      "gas": 582150,
+      "at": 1797266367521
+    },
+    {
+      "label": "AI deck (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0x6dabe3af3e20d80cae3c3ad3c78c295e36f36ad061ef832ece2d2e8c6294ecb9",
+      "gas": 6255860,
+      "at": 1797266393717
+    },
+    {
+      "label": "Tester's deck (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0x25688a25908e55c52285a54c7e87cf4e09cd2354571e0afea0059a4636448123",
+      "gas": 6184175,
+      "at": 1797266403267
+    },
+    {
+      "label": "wave 1: AI seal (encrypted)",
+      "hash": "0xb09630c5a087a146eccc50af7accee3a10f40bb260f4bfbc7b80d4fa8b40cb85",
+      "gas": 841326,
+      "at": 1797266428169
+    },
+    {
+      "label": "wave 1: Tester's seal (encrypted) + FHE resolve",
+      "hash": "0xa98f1de88d045e71200a7ad2e2f8ddda5154bcf6b3f9f4791f92bcf071f5ae24",
+      "gas": 8290509,
+      "at": 1797266441586
+    },
+    {
+      "label": "wave 1: reveal (KMS proof)",
+      "hash": "0xeead887891ce46d71aeca269e049fc84d69df10d2425e4eb19491dab3958966a",
+      "gas": 671416,
+      "at": 1797266451245
+    },
+    {
+      "label": "wave 2: AI seal (encrypted)",
+      "hash": "0xd12873be4e2e4635987f0f1f5540b635d1d00ca173229779c2e0eb5e6799f4d8",
+      "gas": 645510,
+      "at": 1797266475047
+    },
+    {
+      "label": "wave 2: Tester's seal (encrypted) + FHE resolve",
+      "hash": "0x202640de0033345fcf759cb385e20e3b5e83486ca13b50b5cdf8907ee849089a",
+      "gas": 7311333,
+      "at": 1797266488485
+    },
+    {
+      "label": "wave 2: reveal (KMS proof)",
+      "hash": "0x0f490d3f9799cced2ca87eefd8a379e9649f2709ceeb9fb8219a838488032568",
+      "gas": 671440,
+      "at": 1797266510451
+    },
+    {
+      "label": "wave 3: AI seal (encrypted)",
+      "hash": "0xc30331a08bdd592c141b9b8bcbb2c059f716c5711749e44f602032eaacbddddd",
+      "gas": 645474,
+      "at": 1797266536353
+    },
+    {
+      "label": "wave 3: Tester's seal (encrypted) + FHE resolve",
+      "hash": "0xb096faa2ff0dc39df2eb2cf8f8347156d4fb3d985b77bcfeaeeb958efe7bf435",
+      "gas": 7311297,
+      "at": 1797266545898
+    },
+    {
+      "label": "wave 3: reveal (KMS proof)",
+      "hash": "0xf49e78003d2509a85cff4886c09c40442628dbb3d3182a9bf410ad9c97834e9f",
+      "gas": 671428,
+      "at": 1797266558071
+    },
+    {
+      "label": "wave 4: AI seal (encrypted)",
+      "hash": "0x6009832815817264be58945a554fe506b7ce7e9294f7ae4a009a88729e885d71",
+      "gas": 645486,
+      "at": 1797266584769
+    },
+    {
+      "label": "wave 4: Tester's seal (encrypted) + FHE resolve",
+      "hash": "0xb4463c3f5a9ec246cb514e2b23e503c655a2e2c1530b1f630cfb8a9a41e2012f",
+      "gas": 7311325,
+      "at": 1797266607636
+    },
+    {
+      "label": "wave 4: reveal (KMS proof)",
+      "hash": "0x2d65d2d9150198e6cfb331193bd8fb26bb33da0afe3103a4a1163269214808e5",
+      "gas": 657102,
+      "at": 1797266630308
+    },
+    {
+      "label": "settle (+ FHE-random Gems to the winner)",
+      "hash": "0x3fb7e52bf1d9c32514c75c2b95334767b757c3f6a9aa28a1e9db019319d9d516",
+      "gas": 2053714,
+      "at": 1797266644671
+    },
+    {
+      "label": "AI chest (FHE random, KMS proof)",
+      "hash": "0xe76ce7bddcffd754ab906328ef58ce7faabfa4f35e00d18b7265cc4f7b07e657",
+      "gas": 525947,
+      "at": 1797266653830
+    }
+  ],
+  "createdAt": 1797266340602,
+  "matchId": "3",
+  "result": {
+    "winner": 1,
+    "crowns": [
+      0,
+      1
+    ],
+    "finalHash": "0x00000000000000000000000000000000000000000000000000000000d143ae35"
+  },
+  "contract": "0x5aED373b7dac38Ffb780151472Bebc5d603E33Ae",
+  "chainId": 11155111,
+  "aiDeck": [
+    22,
+    19,
+    28,
+    29,
+    31,
+    17,
+    20,
+    15
+  ],
+  "aiDecisions": [
+    {
+      "wave": 0,
+      "hand": [
+        31,
+        17,
+        28,
+        20
+      ],
+      "next": 19,
+      "plan": "lead left, support left"
+    },
+    {
+      "wave": 1,
+      "hand": [
+        19,
+        17,
+        28,
+        22
+      ],
+      "next": 15,
+      "plan": "lead left, support left"
+    },
+    {
+      "wave": 2,
+      "hand": [
+        29,
+        17,
+        28,
+        15
+      ],
+      "next": 31,
+      "plan": "lead left, support left"
+    },
+    {
+      "wave": 3,
+      "hand": [
+        20,
+        17,
+        28,
+        31
+      ],
+      "next": 22,
+      "plan": "defend right, back up right"
+    }
+  ],
+  "coach": [],
+  "savedAt": "2026-12-14T16:44:14.171Z"
+}
