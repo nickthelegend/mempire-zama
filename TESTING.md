@@ -111,3 +111,15 @@ record only that a tip was given; the existing match-1 proof was scrubbed the sa
 | Home → CLOCK IN | signed `Daily`, minted in 14.5 s; streak 1, "CLOCKED IN" |
 | Shop → REVEAL | the browser user-decrypted its ERC-7984 balance through the KMS in 6.6 s: **10 Gems** |
 | Buy Classic Daylight (60) | tx confirmed, no revert; decrypting the encrypted ownership flag says no, so the app shows "Not enough Gems. Nothing was spent" |
+
+### Match 4: friend battle, two browsers (hosted app)
+
+Two fresh browser keys ("Alice" and "Bob", separate browser contexts). Alice tapped BATTLE A FRIEND and got lobby
+`RBKAKT` with an invite link; Bob opened the link, saw "Alice challenged you" and accepted. The relay then called
+`createMatch` (on-chain match 4), both browsers encrypted and signed their decks with the on-chain id, and both
+played every wave. Alice sent a "gg" emote. The 4 waves ended level on crowns, so a 5th sudden-death wave ran; Alice won on
+tower health and her chest was rolled with FHE randomness. 21 transactions, 60,032,665 gas. Neither browser logged
+a console error. Proof: [docs/proof/browser/match-4.json](docs/proof/browser/match-4.json).
+
+Bugs found and fixed from this run: invite links (6-letter codes) opened the home page instead of the lobby; a win at
+level crowns didn't say why (the result now says it went to tower health).

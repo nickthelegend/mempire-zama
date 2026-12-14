@@ -726,6 +726,9 @@ function Result({ match, mySeat, foe, onReceipts }: { match: Match; mySeat: 0 | 
         <div className="panel"><div className="in">
           <div className="between"><span className="dim">Crowns</span><b className="display" style={{ fontSize: 22 }}>{r.crowns[mySeat]} – {r.crowns[1 - mySeat]}</b></div>
           <div className="between"><span className="dim">Waves</span><b>{match.waves.length}{match.suddenDeath ? " (sudden death)" : ""}</b></div>
+          {r.winner !== 2 && r.crowns[0] === r.crowns[1] ? (
+            <p className="dim small" style={{ margin: 0 }}>Crowns level, so it went to total tower health: {r.winner === mySeat ? "yours held up better." : "theirs held up better."}</p>
+          ) : null}
           <div className="between"><span className="dim">Settled</span><button className="tag" onClick={onReceipts}>on Sepolia · {match.txs.length} txs</button></div>
           {won ? (
             <div className="chestbox">

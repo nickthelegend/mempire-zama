@@ -1,0 +1,255 @@
+{
+  "id": "RBKAKT",
+  "mode": "friend",
+  "phase": "over",
+  "seed": 1456800106,
+  "seats": [
+    {
+      "address": "0x2b097873c08C10864034c75f4ac426aaaf953FF5",
+      "name": "Alice",
+      "bot": false
+    },
+    {
+      "address": "0x2fCa99217bd820EB1d55dBCa10FE6152AE2d100e",
+      "name": "Bob",
+      "bot": false
+    }
+  ],
+  "decked": [
+    true,
+    true
+  ],
+  "wave": 4,
+  "waves": [
+    {
+      "cards": [
+        26,
+        255,
+        26,
+        255
+      ],
+      "spots": [
+        3,
+        0,
+        4,
+        0
+      ]
+    },
+    {
+      "cards": [
+        18,
+        255,
+        0,
+        255
+      ],
+      "spots": [
+        6,
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "cards": [
+        0,
+        255,
+        2,
+        255
+      ],
+      "spots": [
+        0,
+        0,
+        6,
+        0
+      ]
+    },
+    {
+      "cards": [
+        1,
+        255,
+        5,
+        255
+      ],
+      "spots": [
+        3,
+        0,
+        6,
+        0
+      ]
+    },
+    {
+      "cards": [
+        5,
+        255,
+        11,
+        255
+      ],
+      "spots": [
+        0,
+        0,
+        6,
+        0
+      ]
+    }
+  ],
+  "sealed": [
+    true,
+    true
+  ],
+  "suddenDeath": true,
+  "taunts": [],
+  "emotes": [
+    {
+      "seat": 0,
+      "emote": "gg",
+      "at": 1797267279222
+    }
+  ],
+  "txs": [
+    {
+      "label": "createMatch",
+      "hash": "0x0cdac4c637e2b99f3b92e1c93e3f3b33a27e9a460b55138cff3b006c9c2d1a1c",
+      "gas": 582150,
+      "at": 1797267242494
+    },
+    {
+      "label": "Bob's deck (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0x619926ba059f116a25c3657f6513fcfb1f1e653303e9e194948e023afbb4c661",
+      "gas": 6255820,
+      "at": 1797267267290
+    },
+    {
+      "label": "Alice's deck (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0x7b7db4170da8fb688302674663df965a168c6623c7ba464b37e9f2535c9fbcf5",
+      "gas": 6184215,
+      "at": 1797267277977
+    },
+    {
+      "label": "wave 1: Alice's seal (encrypted)",
+      "hash": "0x4a717d54d17fc101aec8311482e537a08b9639e42488a82290b6f9056cd2db81",
+      "gas": 841458,
+      "at": 1797267304995
+    },
+    {
+      "label": "wave 1: Bob's seal (encrypted) + FHE resolve",
+      "hash": "0x88a0da399351f381a8f01515a93870bbe652e64962e0a0e8b17c83bc0a3f2a09",
+      "gas": 8290513,
+      "at": 1797267314143
+    },
+    {
+      "label": "wave 1: reveal (KMS proof)",
+      "hash": "0x524735a90b689dee399911f6016d765d05012cc781e7d7177b84818e080bebcd",
+      "gas": 671416,
+      "at": 1797267328845
+    },
+    {
+      "label": "wave 2: Alice's seal (encrypted)",
+      "hash": "0x4c7c84736061e1f28ea00a40cb12c20f6d63bff0d4f948b8a47b811c7aa976e7",
+      "gas": 645594,
+      "at": 1797267363471
+    },
+    {
+      "label": "wave 2: Bob's seal (encrypted) + FHE resolve",
+      "hash": "0xfa4c11c389f5d0a49884862f0258f9ad480433b1daa5a537e2709cb10b741bd7",
+      "gas": 7311325,
+      "at": 1797267373269
+    },
+    {
+      "label": "wave 2: reveal (KMS proof)",
+      "hash": "0xcef693f36ce0be05ef7e7234973ec183f6b522e7239d4b9d4da493e8a81a36de",
+      "gas": 671428,
+      "at": 1797267386627
+    },
+    {
+      "label": "wave 3: Alice's seal (encrypted)",
+      "hash": "0xe67ca50adb2cd026c9f59b83c8ec7753fa8b3a5976d7bdbd9def1eadc3a082ac",
+      "gas": 645606,
+      "at": 1797267422688
+    },
+    {
+      "label": "wave 3: Bob's seal (encrypted) + FHE resolve",
+      "hash": "0x27d835aff31531f370a5361e4c863ab994d08b9697142693630d030443ffa0c5",
+      "gas": 7311337,
+      "at": 1797267435961
+    },
+    {
+      "label": "wave 3: reveal (KMS proof)",
+      "hash": "0x475939bd108a7a246049152b7481fd12ad957674f8920c6eaabf9373749f033d",
+      "gas": 671440,
+      "at": 1797267457168
+    },
+    {
+      "label": "wave 4: Alice's seal (encrypted)",
+      "hash": "0x82fefeb99502254459b0b62edcbaa897279a21b2c2a16fbad26b7d9b5a07f5f9",
+      "gas": 645606,
+      "at": 1797267482918
+    },
+    {
+      "label": "wave 4: Bob's seal (encrypted) + FHE resolve",
+      "hash": "0x5c610a5823a89e72623482fdf80464c9a3618dadf718a6a5eab894e74a4294a4",
+      "gas": 7311337,
+      "at": 1797267496332
+    },
+    {
+      "label": "wave 4: reveal (KMS proof)",
+      "hash": "0xd2eb0876885c1e263ab326db3f63f90856c67f084fc12c758849983d31ccadca",
+      "gas": 657114,
+      "at": 1797267517813
+    },
+    {
+      "label": "crowns level: sudden death",
+      "hash": "0x8182aba35ece66b8b5c85a92927eba5d4c90b7b4c32bbc65ec749edff846f82d",
+      "gas": 44692,
+      "at": 1797267531391
+    },
+    {
+      "label": "wave 5: Alice's seal (encrypted)",
+      "hash": "0x1801469ad04aca3946d91c9324ff30386b4a5c82f9475b2245a4aee4eb79c067",
+      "gas": 645594,
+      "at": 1797267556106
+    },
+    {
+      "label": "wave 5: Bob's seal (encrypted) + FHE resolve",
+      "hash": "0xb2b300226a0897ef4d5d6ac27a8c6f89edb5b1de3e40bacb70f421427c4e0ee6",
+      "gas": 7311337,
+      "at": 1797267580665
+    },
+    {
+      "label": "wave 5: reveal (KMS proof)",
+      "hash": "0x59420d76d1bbd025851ee54cb75d9ac5bbdc3446535c3c21efd4a88ba1983e73",
+      "gas": 657114,
+      "at": 1797267592105
+    },
+    {
+      "label": "settle (+ FHE-random Gems to the winner)",
+      "hash": "0x5b61dcd868259b9a5eb58585f1e1b44e32c997f4c0eda55830debe6884464802",
+      "gas": 2151610,
+      "at": 1797267602031
+    },
+    {
+      "label": "Alice's chest (FHE random, KMS proof)",
+      "hash": "0x120971433b73cc866f356d23a62aafa5b0d006d1fd41da56743b343cbd5b438e",
+      "gas": 525959,
+      "at": 1797267614842
+    }
+  ],
+  "createdAt": 1797267211532,
+  "matchId": "4",
+  "result": {
+    "winner": 0,
+    "crowns": [
+      0,
+      0
+    ],
+    "finalHash": "0x00000000000000000000000000000000000000000000000000000000e24c6c0f"
+  },
+  "chest": {
+    "card": 4,
+    "rarity": 1
+  },
+  "contract": "0x5aED373b7dac38Ffb780151472Bebc5d603E33Ae",
+  "chainId": 11155111,
+  "aiDecisions": [],
+  "coach": [],
+  "savedAt": "2026-12-14T17:00:15.113Z"
+}
