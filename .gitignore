@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+artifacts/
+cache/
+types/
+typechain-types/
+fhevmTemp/
+coverage/
+coverage.json
+*.log
+.DS_Store
+packages/relay/state/

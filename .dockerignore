@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+.env
+**/.env
+**/.env.*
+**/state
+docs/proof
+packages/contracts/artifacts
+packages/contracts/cache
+packages/web/dist
+docs/img
+.git

@@ -1,0 +1,19 @@
+{
+  "name": "mempire-zama",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Mempire: Sealed Waves. Clash-style battles on an encrypted deck: the Zama Protocol (FHEVM) shuffles, deals and hides your hand on Sepolia.",
+  "packageManager": "pnpm@10.29.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "compile": "pnpm --filter @mempire/contracts compile",
+    "test": "pnpm --filter @mempire/contracts test && pnpm --filter @mempire/sim test",
+    "relay": "pnpm --filter @mempire/relay start",
+    "e2e": "pnpm --filter @mempire/relay e2e",
+    "dev:web": "pnpm --filter @mempire/web dev",
+    "build:web": "pnpm --filter @mempire/web build"
+  }
+}
