@@ -713,6 +713,12 @@ function Receipts({ match, info, onClose }: { match: Match; info: Info | null; o
   );
 }
 
+/** The ribbon fits about 11 characters: "NAME WINS" when it fits, else the name, else "WINNER". */
+const spectatorRibbon = (name: string) => {
+  const n = name.toUpperCase();
+  return n.length + 5 <= 11 ? `${n} WINS` : n.length <= 11 ? n : "WINNER";
+};
+
 function Result({ match, mySeat, spectator, foe, onReceipts }: { match: Match; mySeat: 0 | 1; spectator: boolean; foe: string; onReceipts: () => void }) {
   const r = match.result!;
   const won = !spectator && r.winner === mySeat;
@@ -733,8 +739,8 @@ function Result({ match, mySeat, spectator, foe, onReceipts }: { match: Match; m
       <Confetti run={won} />
       <div className="sheet">
         <img className="rmascot" src={won || spectator ? "/ui/cheer.webp" : draw ? "/ui/wave.webp" : "/ui/sleep.webp"} alt="" />
-        <Ribbon text={spectator ? (draw ? "DRAW" : `${nameOf(r.winner).toUpperCase().slice(0, 12)} WINS`) : won ? "VICTORY" : draw ? "DRAW" : "DEFEAT"} />
-        <p className="vs-line">{spectator ? `${nameOf(0)} vs ${nameOf(1)}` : `vs ${foe}`}</p>
+        <Ribbon text={spectator ? (draw ? "DRAW" : spectatorRibbon(nameOf(r.winner))) : won ? "VICTORY" : draw ? "DRAW" : "DEFEAT"} />
+        <p className="vs-line">{spectator ? `${draw ? "" : `${nameOf(r.winner)} won · `}${nameOf(0)} vs ${nameOf(1)}` : `vs ${foe}`}</p>
         <div className="panel"><div className="in">
           <div className="between"><span className="dim">Crowns</span><b className="display" style={{ fontSize: 22 }}>{r.crowns[mySeat]} – {r.crowns[1 - mySeat]}</b></div>
           <div className="between"><span className="dim">Waves</span><b>{match.waves.length}{match.suddenDeath ? " (sudden death)" : ""}</b></div>

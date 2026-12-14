@@ -86,7 +86,7 @@ docs/                ZAMA-TECH.md, proof/ (per-match transaction logs)
 
 ## Credits
 
-Card and UI art come from the original Mempire app (same team). Arena skins: the app gives every player the Neon Night
+The mascot, the 32 fighter cards, chests, icons, emotes, logo and backgrounds are a new clay set made for this entry (3D art generated with ChatGPT; kit in [docs/ART-3D.md](docs/ART-3D.md)). Arena skins: the app gives every player the Neon Night
 arena; Classic Daylight, Golden Hour and Frozen Ledger are skins 1–3 in the shop (the deployed contract's source comment
 still calls skin 1 "neon").
 

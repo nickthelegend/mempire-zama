@@ -1,0 +1,27 @@
+# Mempire on Zama: clay art kit (Dec 14 2026)
+
+Nick: the glossy mobile-game icons didn't look premium, so every UI object, the mascot, the 32 fighter cards and the
+backgrounds were regenerated as one clay set. The 3D arena, fonts and layout are unchanged.
+
+- **Material:** premium sculpted clay figurine: smooth hand-sculpted polymer clay with a soft satin sheen, rounded
+  chunky forms, gentle bevels, tiny subtle tool marks, no fingerprints, no gloss streaks, no glitter, no outlines.
+  (Clashy's clay is lumpy play-dough with thumb presses in indigo and pink; Mempire's is smoother, royal and warmer.)
+- **Palette:** royal violet `#7A3CFF` (main), warm gold `#F6B73C` (accent and trim), cream `#FFF0D9` (light), deep
+  plum `#2A1650` (shadows and ink), sky gem blue `#4CC3FF` only for gems and the scepter jewel.
+- **Face:** Mempire's mark: two small round plum dots with one white catchlight each, set wide, and a small confident
+  smirk. Only on objects where a face fits (gem, sun, crown coin); chests, icons and nav objects carry none.
+- **Mascot:** the emperor kid: chubby clay kid, brown swoopy hair, gold crown with a blue gem, violet cape with a cream
+  fur collar, a gold scepter with a blue gem.
+- **Light / background:** soft studio light from the upper left, a faint warm rim light. Objects: transparent
+  background, no ground shadow. Backgrounds: clay diorama scenes at dusk in violet and gold.
+- **Banned:** real logos and brand marks (fighters wear generic emblems in their coin's colour), existing game or meme
+  characters copied as-is, readable text except the MEMPIRE wordmark.
+
+Style line used in every prompt:
+
+> Premium sculpted clay 3D render: smooth hand-sculpted polymer clay with a soft satin sheen, chunky rounded toy
+> proportions, gentle bevels, no fingerprints, no outlines; royal violet #7A3CFF, warm gold #F6B73C trim, cream
+> #FFF0D9 highlights, deep plum #2A1650 shading; soft studio light from the upper left with a faint warm rim light.
+
+Files: `packages/web/public/ui/*.webp` and `packages/web/public/art/card_*.webp` (same names as before, so no code
+changed). Generated with ChatGPT as grid sheets and cut apart by script. 3D art generated with ChatGPT.
