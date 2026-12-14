@@ -1,0 +1,84 @@
+import { useEffect, useState } from "react";
+import { Battle } from "./pages/Battle.tsx";
+import { Cards } from "./pages/Cards.tsx";
+import { DeckPage } from "./pages/Deck.tsx";
+import { Fair } from "./pages/Fair.tsx";
+import { Home } from "./pages/Home.tsx";
+import { Verify } from "./pages/Verify.tsx";
+import { Shop } from "./pages/Shop.tsx";
+import { Board } from "./pages/Board.tsx";
+import { player, loadProfile } from "./lib/burner.ts";
+import { go, useHash, useStats } from "./lib/hooks.ts";
+import { isMuted, onMuted, setMuted } from "./lib/sfx.ts";
+import { Chip } from "./components/kit.tsx";
+
+const TABS = [
+  { path: "/", label: "Home", icon: "/ui/nav-home.webp" },
+  { path: "/cards", label: "Cards", icon: "/ui/nav-deck.webp" },
+  { path: "/deck", label: "Deck", icon: "/ui/nav-battle.webp" },
+  { path: "/board", label: "Board", icon: "/ui/nav-duels.webp" },
+  { path: "/shop", label: "Shop", icon: "/ui/nav-shop.webp" },
+];
+
+export default function App() {
+  const route = useHash();
+  const me = player();
+  const battle = route.match(/^\/m\/(\d+)/);
+  const verify = route.match(/^\/verify\/(\d+)/);
+  if (battle) {
+    return (
+      <div className="stage">
+        <div className="phone battlephone">
+          <Battle id={battle[1]} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="stage">
+      <div className="phone">
+        <TopBar addr={me.address} />
+        <main className="scroll" key={route}>
+          {verify ? <Verify id={verify[1]} /> : route === "/cards" ? <Cards /> : route === "/deck" ? <DeckPage /> : route === "/fair" ? <Fair /> : route === "/shop" ? <Shop /> : route === "/board" ? <Board /> : <Home />}
+        </main>
+        <nav className="tabs" aria-label="Main">
+          {TABS.map((t) => (
+            <button key={t.path} className={`tab ${route === t.path ? "on" : ""}`} onClick={() => go(t.path)} aria-current={route === t.path ? "page" : undefined}>
+              <img src={t.icon} alt="" />
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
+    </div>
+  );
+}
+
+function TopBar({ addr }: { addr: `0x${string}` }) {
+  const { stats } = useStats(addr);
+  const name = loadProfile().name || "New Emperor";
+  return (
+    <header className="topbar">
+      <span className="avatar"><img src="/ui/avatar_guest.webp" alt="" /></span>
+      <div className="who">
+        <b>{name}</b>
+        <span className="mono">{addr.slice(0, 6)}…{addr.slice(-4)}</span>
+      </div>
+      <Chip icon="/ui/crown.webp" value={stats ? stats.wins : "–"} label="wins on Sepolia" />
+      <button className="chipbtn" onClick={() => go("/shop")} aria-label="Gems: encrypted, open the shop to reveal">
+        <Chip icon="/ui/item-gem.webp" value="🔒" label="Gems (encrypted)" />
+      </button>
+      <MuteButton />
+    </header>
+  );
+}
+
+export function MuteButton() {
+  const [m, setM] = useState(isMuted());
+  useEffect(() => onMuted(setM), []);
+  return (
+    <button className="mute" onClick={() => setMuted(!m)} aria-label={m ? "Sound off, tap to turn on" : "Sound on, tap to mute"} aria-pressed={m}>
+      {m ? "🔇" : "🔊"}
+    </button>
+  );
+}

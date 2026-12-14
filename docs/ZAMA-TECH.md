@@ -1,0 +1,33 @@
+# What Zama gives us, and what Mempire uses
+
+This list was taken from the libraries installed in this repo, not from memory:
+- `@fhevm/solidity` 0.13.4, `lib/FHE.sol`
+- `@zama-fhe/sdk` 4.0.0-alpha.13
+
+"v2" marks what the second contract deploy adds.
+
+| Zama technology | What it does | Where Mempire uses it |
+|---|---|---|
+| Encrypted types `euint8…256`, `ebool`, `eaddress` | values the chain stores and computes on without ever seeing them | cards and hand slots (`euint8`), Gems balances (`euint64`), skin ownership (`ebool`) |
+| Encrypted inputs + ZK input proofs (`externalEuintX`, `FHE.fromExternal`) | the browser encrypts and proves; the contract checks the proof is bound to the sender and the contract | your deck (8 bytes) and your sealed drops (2 bytes per wave) are encrypted in your browser |
+| FHE arithmetic, bitwise and comparison (`add`, `and`, `shr`, `eq`, `lt`, `ge`, `min`, `max`, `select` …) | compute on ciphertexts | decoding a play byte (`and`/`shr`); picking the played card out of your hand (`eq` + `select`); refilling the hand (Clash-style cycle) with selects. v2: duplicate-card check on the deck, and the shop's "can you afford it" check (`ge` + `select`), with no revert and no leak |
+| On-chain randomness (`randEuint8/16/64`, `randEbool`) | unbiased encrypted random numbers produced by the coprocessor | Fisher–Yates shuffle of both decks; chest card (`randEuint8(32)`) and rarity roll; v2: encrypted random Gem bonus on a win |
+| Access control list (`allow`, `allowThis`, `allowTransient`, `isSenderAllowed`) | who may use or decrypt each ciphertext | your hand and next card are allowed to your key only. v2: you can opt in to share your hand with the AI coach (a signed consent), and turning it off stops future grants |
+| User decryption (EIP-712 permit, Zama KMS) | only an allowed address can read a value, re-encrypted to its own key | your browser decrypts your own hand each wave. v2: your Gems balance and your skins. The "peek" button asks the KMS for the enemy's hand and shows the refusal |
+| Public decryption + `FHE.checkSignatures` | reveal a value to everyone with a KMS proof the contract verifies | only each wave's played card and spot are revealed (8 values per wave), and the chest result |
+| `makePubliclyDecryptable` | mark exactly which ciphertexts may be revealed | the played cards (never the hand or the deck), and the chest |
+| ERC-7984 confidential token (SDK: `confidentialBalanceOf`, `confidentialTransfer`, operators, wrappers) | a token standard with encrypted balances and transfers | v2: **Mempire Gems**. Win rewards are FHE-random; there's a daily streak claim and a skin shop. Nobody can see your balance, not even the relay |
+| Delegated user decryption (`delegateUserDecryption`) | a *contract* delegator lets another address decrypt on its behalf, with an expiry | not used. Our players are browser keys with no gas, and delegation needs the delegator to be a contract, so the coach uses an ACL opt-in instead (see the access control row) |
+| Relayer SDK (`@zama-fhe/sdk/web`, `/node`) | encryption, KMS user and public decryption from browser and server | the web app (player) and the relay (AI seat, reveals, chests) |
+| `@fhevm/hardhat-plugin` mock | runs FHE contracts locally with real semantics | the contract test suite |
+| Sepolia FHEVM coprocessor + KMS | the live network | deployed contract, with every battle on Sepolia |
+
+## Why each one matters for the game
+- **A sealed deck and a sealed hand.** No server or opponent can see your cards, so there is nothing to "ghost" or
+  counter-pick.
+- **Sealed simultaneous drops.** Neither side can react to the other's drop. Normally a Clash-style game needs a
+  trusted server to make that true; here the chain does it.
+- **Selection under encryption.** A drop names a hand *slot*, and the contract picks the card. You can't play a card
+  you don't hold, and the slot you used is never revealed.
+- **Fair randomness.** The shuffle and the chest are drawn by the coprocessor. Nobody, including us, picks them.
+- **Confidential rewards.** Your Gems and what you bought are your own business.
