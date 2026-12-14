@@ -4,7 +4,7 @@ import { expect } from "chai";
 import { ethers, fhevm } from "hardhat";
 
 import { AI_DECKS, ROSTER_SIZE, STARTER_DECK, rarityOfRoll } from "../shared/roster";
-import type { MempireArena } from "../types";
+import type { MempireArena, MempireGems } from "../types";
 
 const Phase = { None: 0, Deck: 1, Sealing: 2, Revealing: 3, Settling: 4, Chest: 5, Over: 6 } as const;
 const NONE = 255;
@@ -15,7 +15,9 @@ const peek = async (h: string) => Number(await fhevm.debugger.decryptEuint(Fhevm
 
 describe("MempireArena", function () {
   let z: MempireArena;
+  let gems: MempireGems;
   let address: string;
+  let gemsAddress: string;
   let relayer: HardhatEthersSigner;
   let human: HardhatEthersSigner;
   let ai: HardhatEthersSigner;
@@ -29,6 +31,10 @@ describe("MempireArena", function () {
     z = (await (await ethers.getContractFactory("MempireArena")).deploy(relayer.address)) as unknown as MempireArena;
     await z.waitForDeployment();
     address = await z.getAddress();
+    gems = (await (await ethers.getContractFactory("MempireGems")).deploy(address)) as unknown as MempireGems;
+    await gems.waitForDeployment();
+    gemsAddress = await gems.getAddress();
+    await (await z.connect(relayer).setGems(gemsAddress)).wait();
   });
 
   after(function () {
@@ -160,9 +166,9 @@ describe("MempireArena", function () {
       deals.add([...s.hand, ...s.queue].join(","));
     }
     expect(deals.size).to.be.greaterThan(1);
-    const id = await ready([40, 255, 31, 3, 4, 5, 6, 7]);
+    const id = await ready([40, 1, 2, 3, 4, 5, 6, 31]);
     const s = await state(id, 0);
-    expect([...s.hand, ...s.queue].sort((a, b) => a - b)).to.deep.equal([0, 0, 3, 4, 5, 6, 7, 31]);
+    expect([...s.hand, ...s.queue].sort((a, b) => a - b)).to.deep.equal([0, 1, 2, 3, 4, 5, 6, 31]);
   });
 
   it("a play from a held slot reveals that card and spot; slot >= 4 reveals NONE", async function () {
@@ -338,5 +344,175 @@ describe("MempireArena", function () {
     const owned = (await z.ownedOf(human.address)).map(Number);
     expect(owned).to.deep.equal(counts);
     expect((await z.statsOf(human.address)).map(Number)).to.deep.equal([N, N]);
+  });
+
+  // ------------------------------------------------------------------ v2
+
+  const sorted = (a: number[]) => [...a].sort((x, y) => x - y);
+  const CoachT = { Coach: [{ name: "matchId", type: "uint256" }, { name: "seat", type: "uint8" }, { name: "coach", type: "address" }, { name: "on", type: "bool" }, { name: "deadline", type: "uint64" }] };
+  const DailyT = { Daily: [{ name: "player", type: "address" }, { name: "day", type: "uint32" }, { name: "deadline", type: "uint64" }] };
+  const BuyT = { BuySkin: [{ name: "player", type: "address" }, { name: "skin", type: "uint8" }, { name: "deadline", type: "uint64" }] };
+  const today = async () => Math.floor((await ethers.provider.getBlock("latest"))!.timestamp / 86400) + 0;
+  const balanceOf = async (who: HardhatEthersSigner) => {
+    const h = await gems.confidentialBalanceOf(who.address);
+    return h === ethers.ZeroHash ? 0 : Number(await fhevm.userDecryptEuint(FhevmType.euint64, h, gemsAddress, who));
+  };
+  async function daily(who: HardhatEthersSigner) {
+    // The claim must land on the current UTC day: mine (applies any pending time jump), then read the clock.
+    await ethers.provider.send("evm_mine", []);
+    const day = Math.floor(((await ethers.provider.getBlock("latest"))!.timestamp + 1) / 86400);
+    const dl = await deadline();
+    const sig = await who.signTypedData(domain(), DailyT, { player: who.address, day, deadline: dl });
+    const rc = (await (await z.connect(relayer).claimDaily(who.address, day, dl, sig)).wait())!;
+    note("claimDaily (+ ERC-7984 mint)", rc.gasUsed);
+    return rc;
+  }
+  async function buy(who: HardhatEthersSigner, skin: number) {
+    const dl = await deadline();
+    const sig = await who.signTypedData(domain(), BuyT, { player: who.address, skin, deadline: dl });
+    const rc = (await (await z.connect(relayer).buySkin(who.address, skin, dl, sig)).wait())!;
+    note("buySkin (+ encrypted burn)", rc.gasUsed);
+    const h = (await z.skinsOf(who.address))[skin - 1];
+    return await fhevm.userDecryptEbool(h, address, who);
+  }
+
+  it("deck integrity: a deck with any duplicate is replaced by the starter deck under FHE", async function () {
+    const starter = sorted(STARTER_DECK);
+    expect(sorted([...(await (async () => { const id = await ready([12, 12, 12, 12, 12, 12, 12, 12]); const s = await state(id, 0); return [...s.hand, ...s.queue]; })())])).to.deep.equal(starter);
+    // One duplicate pair hidden among distinct cards also trips it; so does a clamp to 0 that collides with card 0.
+    for (const deck of [[3, 4, 5, 6, 7, 8, 9, 3], [0, 40, 2, 3, 4, 5, 6, 7]]) {
+      const id = await ready(deck);
+      const s = await state(id, 0);
+      expect(sorted([...s.hand, ...s.queue])).to.deep.equal(starter);
+    }
+    // A clean deck is dealt as submitted.
+    const clean = [20, 21, 22, 23, 24, 25, 26, 27];
+    const id = await ready(clean);
+    const s = await state(id, 0);
+    expect(sorted([...s.hand, ...s.queue])).to.deep.equal(clean);
+  });
+
+  it("coach consent: the coach reads the hand only after the seat opts in, and stops getting new cards when it opts out", async function () {
+    const id = await ready();
+    const [coach] = [outsider];
+    const [hand0, next0] = await z.handOf(id, 0);
+    await expect(fhevm.userDecryptEuint(FhevmType.euint8, hand0[0], address, coach)).to.be.rejected;
+    const set = async (on: boolean, signer = human) => {
+      const dl = await deadline();
+      const sig = await signer.signTypedData(domain(), CoachT, { matchId: id, seat: 0, coach: coach.address, on, deadline: dl });
+      return z.connect(relayer).setCoach(id, 0, coach.address, on, dl, sig);
+    };
+    await expect(set(true, outsider)).to.be.revertedWithCustomError(z, "BadSig");
+    note("setCoach", (await (await set(true)).wait())!.gasUsed);
+    expect(await z.coachOf(id, 0)).to.equal(coach.address);
+    const s0 = await state(id, 0);
+    for (let k = 0; k < 4; k++) expect(Number(await fhevm.userDecryptEuint(FhevmType.euint8, hand0[k], address, coach))).to.equal(s0.hand[k]);
+    expect(Number(await fhevm.userDecryptEuint(FhevmType.euint8, next0, address, coach))).to.equal(s0.queue[0]);
+    // The opponent can never coach-read seat 0; naming the opponent as coach is refused.
+    await expect(fhevm.userDecryptEuint(FhevmType.euint8, hand0[0], address, ai)).to.be.rejected;
+    {
+      const dl = await deadline();
+      const sig = await human.signTypedData(domain(), CoachT, { matchId: id, seat: 0, coach: ai.address, on: true, deadline: dl });
+      await expect(z.connect(relayer).setCoach(id, 0, ai.address, true, dl, sig)).to.be.revertedWithCustomError(z, "BadSeats");
+    }
+    // After a refill the new card is granted too.
+    await seal(id, 0, 0, play(2, 1), play(4, 0));
+    await seal(id, 0, 1, play(4, 0), play(4, 0));
+    await publishWave(id, 0);
+    const [hand1, next1] = await z.handOf(id, 0);
+    expect(Number(await fhevm.userDecryptEuint(FhevmType.euint8, hand1[2], address, coach))).to.equal(s0.queue[0]);
+    expect(Number(await fhevm.userDecryptEuint(FhevmType.euint8, next1, address, coach))).to.equal(s0.queue[1]);
+    // The coach never sees the AI seat's hand.
+    await expect(fhevm.userDecryptEuint(FhevmType.euint8, (await z.handOf(id, 1))[0][0], address, coach)).to.be.rejected;
+    // Opt out: the next refill is not granted.
+    await (await set(false)).wait();
+    await seal(id, 1, 0, play(0, 1), play(4, 0));
+    await seal(id, 1, 1, play(4, 0), play(4, 0));
+    await publishWave(id, 1);
+    const [hand2, next2] = await z.handOf(id, 0);
+    await expect(fhevm.userDecryptEuint(FhevmType.euint8, hand2[0], address, coach)).to.be.rejected;
+    await expect(fhevm.userDecryptEuint(FhevmType.euint8, next2, address, coach)).to.be.rejected;
+    expect(Number(await fhevm.userDecryptEuint(FhevmType.euint8, hand2[0], address, human))).to.equal((await state(id, 0)).hand[0]);
+  });
+
+  it("Gems (ERC-7984): the winner gets an FHE-random 50..81 reward that only they can read", async function () {
+    expect(await gems.name()).to.equal("Mempire Gems");
+    expect(await gems.symbol()).to.equal("GEM");
+    expect(await gems.decimals()).to.equal(0);
+    await expect(gems.connect(relayer).mint(human.address, ethers.ZeroHash)).to.be.revertedWithCustomError(gems, "NotArena");
+    await expect(z.connect(relayer).setGems(gemsAddress)).to.be.revertedWithCustomError(z, "AlreadySet");
+    const amounts: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      const id = await ready();
+      const before = await balanceOf(human);
+      await (await z.connect(relayer).settle(id, 0, 1, 0, ethers.ZeroHash)).wait();
+      const r = Number(await fhevm.userDecryptEuint(FhevmType.euint64, await z.rewardOf(id), gemsAddress, human));
+      expect(r).to.be.within(50, 81);
+      expect(await balanceOf(human)).to.equal(before + r);
+      amounts.push(r);
+      await expect(fhevm.userDecryptEuint(FhevmType.euint64, await z.rewardOf(id), gemsAddress, relayer)).to.be.rejected;
+      await expect(fhevm.userDecryptEuint(FhevmType.euint64, await gems.confidentialBalanceOf(human.address), gemsAddress, ai)).to.be.rejected;
+    }
+    expect(new Set(amounts).size).to.be.greaterThan(1);
+    // A real confidential transfer between players (encrypted amount, input bound to the sender).
+    const enc = await fhevm.createEncryptedInput(gemsAddress, human.address).add64(7).encrypt();
+    const bal = await balanceOf(human);
+    const rc = (await (await gems.connect(human)["confidentialTransfer(address,bytes32,bytes)"](outsider.address, enc.handles[0], enc.inputProof)).wait())!;
+    note("GEM confidentialTransfer", rc.gasUsed);
+    expect(await balanceOf(human)).to.equal(bal - 7);
+    expect(await balanceOf(outsider)).to.equal(7);
+  });
+
+  it("daily claims: once per UTC day, streaks grow day after day and reset after a gap", async function () {
+    await daily(human);
+    expect(await balanceOf(human)).to.equal(10);
+    expect(await z.streak(human.address)).to.equal(1);
+    await expect(daily(human)).to.be.revertedWithCustomError(z, "BadDay");
+    const day = await today();
+    const dl = await deadline();
+    const sig = await human.signTypedData(domain(), DailyT, { player: human.address, day: day + 1, deadline: dl });
+    await expect(z.connect(relayer).claimDaily(human.address, day + 1, dl, sig)).to.be.revertedWithCustomError(z, "BadDay");
+    const forged = await outsider.signTypedData(domain(), DailyT, { player: human.address, day, deadline: dl });
+    await ethers.provider.send("evm_increaseTime", [86400]);
+    await expect(z.connect(relayer).claimDaily(human.address, day + 1, dl + 86400n, forged)).to.be.reverted;
+    await daily(human);
+    expect(await z.streak(human.address)).to.equal(2);
+    expect(await balanceOf(human)).to.equal(10 + 15);
+    await ethers.provider.send("evm_increaseTime", [86400]);
+    await daily(human);
+    expect(await z.streak(human.address)).to.equal(3);
+    expect(await balanceOf(human)).to.equal(10 + 15 + 20);
+    await ethers.provider.send("evm_increaseTime", [3 * 86400]);
+    await daily(human);
+    expect(await z.streak(human.address)).to.equal(1);
+    expect(await balanceOf(human)).to.equal(10 + 15 + 20 + 10);
+  });
+
+  it("skin shop: a short balance buys nothing (no revert, no leak); enough gems buys it; signatures can't be replayed", async function () {
+    await daily(human); // 10 gems
+    expect(await buy(human, 1)).to.equal(false); // neon costs 60
+    expect(await balanceOf(human)).to.equal(10);
+    // Win a match: +50..81.
+    const id = await ready();
+    await (await z.connect(relayer).settle(id, 0, 1, 0, ethers.ZeroHash)).wait();
+    const bal = await balanceOf(human);
+    expect(bal).to.be.at.least(60);
+    expect(await buy(human, 1)).to.equal(true);
+    expect(await balanceOf(human)).to.equal(bal - 60);
+    expect(await buy(human, 3)).to.equal(false); // frozen costs 120: nothing burned
+    expect(await balanceOf(human)).to.equal(bal - 60);
+    // Owning stays true even when a later attempt at the same skin can't be paid for.
+    expect(await buy(human, 1)).to.equal(true);
+    expect(await balanceOf(human)).to.equal(bal - 60);
+    // Bad skin, replayed signature, forged signature.
+    const dl = await deadline();
+    await expect(z.connect(relayer).buySkin(human.address, 4, dl, await human.signTypedData(domain(), BuyT, { player: human.address, skin: 4, deadline: dl }))).to.be.revertedWithCustomError(z, "BadSkin");
+    const sig = await human.signTypedData(domain(), BuyT, { player: human.address, skin: 2, deadline: dl });
+    await (await z.connect(relayer).buySkin(human.address, 2, dl, sig)).wait();
+    await expect(z.connect(relayer).buySkin(human.address, 2, dl, sig)).to.be.revertedWithCustomError(z, "Used");
+    const forged = await outsider.signTypedData(domain(), BuyT, { player: human.address, skin: 3, deadline: dl });
+    await expect(z.connect(relayer).buySkin(human.address, 3, dl, forged)).to.be.revertedWithCustomError(z, "BadSig");
+    // Nobody else can read the owned flags.
+    await expect(fhevm.userDecryptEbool((await z.skinsOf(human.address))[0], address, relayer)).to.be.rejected;
   });
 });

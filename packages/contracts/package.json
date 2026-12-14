@@ -13,11 +13,13 @@
   },
   "dependencies": {
     "@fhevm/solidity": "0.13.4",
+    "@openzeppelin/confidential-contracts": "0.5.3",
     "@openzeppelin/contracts": "^5.4.0",
     "encrypted-types": "^0.0.4"
   },
   "devDependencies": {
     "@fhevm/hardhat-plugin": "0.13.0-1",
+    "@fhevm/sdk": "0.13.9",
     "@nomicfoundation/hardhat-chai-matchers": "^2.1.0",
     "@nomicfoundation/hardhat-ethers": "^3.1.3",
     "@nomicfoundation/hardhat-network-helpers": "^1.1.2",
@@ -33,7 +35,6 @@
     "mocha": "^11.7.5",
     "ts-node": "^10.9.2",
     "typechain": "^8.3.2",
-    "typescript": "^5.9.3",
-    "@fhevm/sdk": "0.13.9"
+    "typescript": "^5.9.3"
   }
 }

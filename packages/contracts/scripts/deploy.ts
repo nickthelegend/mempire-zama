@@ -1,5 +1,6 @@
 /**
- * Deploys MempireArena (the deployer is the relayer) and records it in deployments/<network>.json.
+ * Deploys MempireArena (the deployer is the relayer) and MempireGems (ERC-7984, minted only by the arena), links
+ * them, and records both in deployments/<network>.json (the previous deployment moves to <network>-history.json).
  *   pnpm deploy:sepolia   (needs MEMPIRE_RELAYER_KEY in packages/contracts/.env, funded with Sepolia ETH)
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
@@ -15,12 +16,24 @@ async function main() {
 
   const z = await (await ethers.getContractFactory("MempireArena")).deploy(deployer.address);
   const rc = await z.deploymentTransaction()!.wait();
+  const arena = await z.getAddress();
+  console.log(`MempireArena ${arena} (${z.deploymentTransaction()!.hash})`);
+  // MempireGems (ERC-7984) names the arena as its only minter; the arena links it once.
+  const g = await (await ethers.getContractFactory("MempireGems")).deploy(arena);
+  await g.deploymentTransaction()!.wait();
+  const gems = await g.getAddress();
+  console.log(`MempireGems ${gems} (${g.deploymentTransaction()!.hash})`);
+  const link = await (await z.setGems(gems)).wait();
   const out = {
     network: network.name,
     chainId: Number((await ethers.provider.getNetwork()).chainId),
-    MempireArena: await z.getAddress(),
+    version: 2,
+    MempireArena: arena,
+    MempireGems: gems,
     relayer: deployer.address,
     deployTx: z.deploymentTransaction()!.hash,
+    gemsDeployTx: g.deploymentTransaction()!.hash,
+    setGemsTx: link!.hash,
     block: rc!.blockNumber,
     deployer: deployer.address,
     deployedAt: new Date().toISOString(),

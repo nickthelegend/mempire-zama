@@ -7,6 +7,7 @@ import { join } from "path";
 
 const contracts: [string, string][] = [
   ["MempireArena", "mempireAbi"],
+  ["MempireGems", "gemsAbi"],
 ];
 mkdirSync(join(__dirname, "..", "abi"), { recursive: true });
 for (const [name, constName] of contracts) {

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FHE, ebool, euint8, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint8, euint64, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import {MempireGems} from "./MempireGems.sol";
 
 /// @title MempireArena: Sealed Waves
 /// @notice Clash-style battles on an encrypted deck, on the Zama Protocol. Each seat submits a secret 8-card deck
@@ -16,7 +17,10 @@ import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 ///         nothing), the played card cycles to the back of the queue and the queue front refills its slot. Only each
 ///         play's card and spot become publicly decryptable; the slot, the rest of the hand and the deck order never do.
 ///         The battle is Mempire's deterministic engine replayed from the revealed waves; the relayer settles the result
-///         and anyone can replay it from the events. A winner opens a chest drawn with FHE randomness.
+///         and anyone can replay it from the events. A winner opens a chest drawn with FHE randomness and earns an
+///         FHE-random amount of Gems (ERC-7984, encrypted balances).
+///         v2: decks with a duplicate card are replaced by the starter deck under FHE (no reveal); a seat can opt a coach
+///         into its hand's ACL; daily streak claims and a skin shop paid in encrypted Gems.
 contract MempireArena is ZamaEthereumConfig, EIP712 {
     // ------------------------------------------------------------------ constants
 
@@ -45,6 +49,19 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         keccak256("Deck(uint256 matchId,uint8 seat,bytes32 cardsHash,uint64 deadline)");
     bytes32 internal constant SEAL_TYPEHASH =
         keccak256("Seal(uint256 matchId,uint8 wave,uint8 seat,bytes32 playA,bytes32 playB,uint64 deadline)");
+    bytes32 internal constant COACH_TYPEHASH =
+        keccak256("Coach(uint256 matchId,uint8 seat,address coach,bool on,uint64 deadline)");
+    bytes32 internal constant DAILY_TYPEHASH = keccak256("Daily(address player,uint32 day,uint64 deadline)");
+    bytes32 internal constant BUY_TYPEHASH = keccak256("BuySkin(address player,uint8 skin,uint64 deadline)");
+
+    /// @dev The starter deck (roster ids of ETH BTC DOGE SOL WIF PEPE TSLA NVDA), dealt instead of a deck with duplicates.
+    uint8[8] internal STARTER = [1, 0, 5, 2, 18, 26, 11, 12];
+    /// @dev Win reward: 50 + an FHE-random 0..31 Gems. Daily: 10 + 5 per streak day after the first, up to +30.
+    uint64 public constant WIN_GEMS_BASE = 50;
+    uint64 public constant DAILY_BASE = 10;
+    uint64 public constant DAILY_STEP = 5;
+    uint16 public constant DAILY_MAX_BONUS_DAYS = 6;
+    uint8 public constant SKINS = 3; // 1 neon, 2 golden, 3 frozen
 
     // ------------------------------------------------------------------ storage
 
@@ -93,6 +110,14 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     mapping(address => Stats) internal _stats;
     mapping(address => uint16[32]) internal _owned;
 
+    MempireGems public gems;
+    mapping(uint256 => address[2]) internal _coach;
+    mapping(uint256 => euint64) internal _reward;
+    mapping(address => uint32) public lastDay;
+    mapping(address => uint16) public streak;
+    mapping(address => mapping(uint8 => ebool)) internal _skins;
+    mapping(bytes32 => bool) public usedSig;
+
     // ------------------------------------------------------------------ events
 
     event MatchCreated(uint256 indexed matchId, address seat0, address seat1, uint32 seed);
@@ -106,6 +131,11 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     event Settled(uint256 indexed matchId, uint8 winner, uint8 crowns0, uint8 crowns1, bytes32 finalHash);
     event ChestRolled(uint256 indexed matchId, address winner);
     event ChestOpened(uint256 indexed matchId, address winner, uint8 card, uint8 rarity);
+    event GemsSet(address gems);
+    event CoachSet(uint256 indexed matchId, uint8 seat, address coach, bool on);
+    event WinReward(uint256 indexed matchId, address winner, bytes32 amount);
+    event DailyClaimed(address indexed player, uint32 day, uint16 streak, uint64 amount);
+    event SkinPurchase(address indexed player, uint8 skin, bytes32 owned);
 
     error NotRelayer();
     error BadSeats();
@@ -118,10 +148,13 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     error AlreadyDealt();
     error AlreadySealed();
     error TooEarly();
+    error AlreadySet();
+    error BadDay();
+    error BadSkin();
+    error Used();
 
-    modifier onlyRelayer() {
+    function _onlyRelayer() internal view {
         if (msg.sender != relayer) revert NotRelayer();
-        _;
     }
 
     constructor(address relayer_) EIP712("Mempire", "1") {
@@ -133,7 +166,8 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
 
     /// @notice Open a match between two addresses (seat 0, seat 1). The engine seed is public: it only drives the
     ///         deterministic battle, never the deal (that uses FHE randomness).
-    function createMatch(address seat0, address seat1) external onlyRelayer returns (uint256 id) {
+    function createMatch(address seat0, address seat1) external returns (uint256 id) {
+        _onlyRelayer();
         if (seat0 == address(0) || seat1 == address(0) || seat0 == seat1) revert BadSeats();
         id = ++matchCount;
         Match storage m = _matches[id];
@@ -172,6 +206,7 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
             // An id outside the roster becomes card 0, so every dealt card is a real card.
             d[i] = FHE.select(FHE.lt(c, ROSTER_SIZE), c, zero);
         }
+        _dedupe(d);
         _shuffle(d);
 
         Hidden storage h = _hidden[id][seat];
@@ -184,10 +219,35 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
             FHE.allow(d[k], owner);
         }
         FHE.allow(h.queue[0], owner);
+        _grantCoach(id, seat, h.hand, h.queue[0]);
         m.dealt[seat] = true;
         emit DeckSubmitted(id, seat, cardsHash);
         emit Dealt(id, seat);
         if (m.dealt[0] && m.dealt[1]) _openWave(m, id);
+    }
+
+    /// @dev Deck integrity without a reveal: 28 encrypted pairwise comparisons; if any two cards are equal the whole deck
+    ///      becomes the starter deck (encrypted selects, so nobody learns whether it happened or which card repeated).
+    function _dedupe(euint8[8] memory d) internal {
+        ebool[28] memory eqs;
+        uint8 n = 0;
+        for (uint8 i = 0; i < DECK_SIZE; i++) {
+            for (uint8 j = i + 1; j < DECK_SIZE; j++) eqs[n++] = FHE.eq(d[i], d[j]);
+        }
+        // OR-reduce as a tree (depth 5, not 27).
+        uint8 len = 28;
+        while (len > 1) {
+            uint8 half = len / 2;
+            for (uint8 k = 0; k < half; k++) eqs[k] = FHE.or(eqs[2 * k], eqs[2 * k + 1]);
+            if (len % 2 == 1) {
+                eqs[half] = eqs[len - 1];
+                len = half + 1;
+            } else {
+                len = half;
+            }
+        }
+        ebool dup = eqs[0];
+        for (uint8 i = 0; i < DECK_SIZE; i++) d[i] = FHE.select(dup, FHE.asEuint8(STARTER[i]), d[i]);
     }
 
     /// @dev Uniform Fisher-Yates under FHE: for i = 7..1 draw an encrypted j in [0, i] and swap d[i] with d[j] using
@@ -274,6 +334,7 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
                 FHE.allow(hand[k], owner);
             }
             FHE.allow(queue[0], owner);
+            _grantCoachMem(id, s, hand, queue[0]);
             p[s * 4] = cardA;
             p[s * 4 + 1] = spotA;
             p[s * 4 + 2] = cardB;
@@ -342,7 +403,8 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     // ------------------------------------------------------------------ result
 
     /// @notice Crowns are level after wave 4: play a fifth, sudden-death wave.
-    function extendSuddenDeath(uint256 id) external onlyRelayer {
+    function extendSuddenDeath(uint256 id) external {
+        _onlyRelayer();
         Match storage m = _matches[id];
         if (m.phase != Phase.Settling || m.waves != WAVES) revert BadPhase();
         m.waves = SUDDEN_DEATH_WAVES;
@@ -353,7 +415,8 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     /// @notice Settle the battle the relayer replayed from the revealed waves (winner 0/1, 2 = draw). Allowed after the
     ///         last wave, or early while sealing if a king already fell. Anyone can check it by replaying the events.
     ///         A winning seat gets a chest: a card id and a rarity roll drawn with FHE randomness.
-    function settle(uint256 id, uint8 winner, uint8 crowns0, uint8 crowns1, bytes32 finalHash) external onlyRelayer {
+    function settle(uint256 id, uint8 winner, uint8 crowns0, uint8 crowns1, bytes32 finalHash) external {
+        _onlyRelayer();
         Match storage m = _matches[id];
         if (m.phase != Phase.Settling && m.phase != Phase.Sealing) revert BadPhase();
         if (winner > 2 || crowns0 > 3 || crowns1 > 3) revert BadResult();
@@ -366,6 +429,14 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         emit Settled(id, winner, crowns0, crowns1, finalHash);
         if (winner < 2) {
             _stats[m.seats[winner]].wins++;
+            if (address(gems) != address(0)) {
+                // The amount is FHE-random and stays encrypted: only the winner can decrypt the reward or the balance.
+                euint64 amount = FHE.add(FHE.asEuint64(WIN_GEMS_BASE), FHE.randEuint64(32));
+                FHE.allowTransient(amount, address(gems));
+                euint64 minted = gems.mint(m.seats[winner], amount);
+                _reward[id] = minted;
+                emit WinReward(id, m.seats[winner], FHE.toBytes32(minted));
+            }
             euint8 card = FHE.randEuint8(ROSTER_SIZE);
             euint8 roll = FHE.randEuint8(64);
             FHE.allowThis(card);
@@ -399,6 +470,93 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         m.chestRarity = rarity;
         m.phase = Phase.Over;
         emit ChestOpened(id, w, card, rarity);
+    }
+
+    // ------------------------------------------------------------------ gems, coach, daily, shop
+
+    /// @notice One-time link to the Gems token (deployed after the arena, with the arena as its minter).
+    function setGems(address gems_) external {
+        _onlyRelayer();
+        if (address(gems) != address(0)) revert AlreadySet();
+        require(MempireGems(gems_).arena() == address(this), "not our gems");
+        gems = MempireGems(gems_);
+        emit GemsSet(gems_);
+    }
+
+    /// @notice A seat opts a coach into its hand's ACL (EIP-712 `Coach`, signed by the seat). While on, the hand and next
+    ///         card handles, now and after every refill, are also granted to the coach. Turning it off stops future
+    ///         grants (handles already granted stay readable: an ACL grant can't be revoked). The opponent never gets one.
+    function setCoach(uint256 id, uint8 seat, address coach, bool on, uint64 deadline, bytes calldata sig) external {
+        Match storage m = _matches[id];
+        if (m.phase == Phase.None || m.phase == Phase.Over) revert BadPhase();
+        if (seat > 1) revert BadSeat();
+        if (on && (coach == address(0) || coach == m.seats[1 - seat])) revert BadSeats();
+        bytes32 digest = _checkSig(m.seats[seat], keccak256(abi.encode(COACH_TYPEHASH, id, seat, coach, on, deadline)), deadline, sig);
+        _use(digest);
+        _coach[id][seat] = on ? coach : address(0);
+        emit CoachSet(id, seat, coach, on);
+        if (on && m.dealt[seat]) {
+            Hidden storage h = _hidden[id][seat];
+            _grantCoach(id, seat, h.hand, h.queue[0]);
+        }
+    }
+
+    function _grantCoach(uint256 id, uint8 seat, euint8[4] storage hand, euint8 next) internal {
+        address c = _coach[id][seat];
+        if (c == address(0)) return;
+        for (uint8 k = 0; k < HAND_SIZE; k++) FHE.allow(hand[k], c);
+        FHE.allow(next, c);
+    }
+
+    function _grantCoachMem(uint256 id, uint8 seat, euint8[4] memory hand, euint8 next) internal {
+        address c = _coach[id][seat];
+        if (c == address(0)) return;
+        for (uint8 k = 0; k < HAND_SIZE; k++) FHE.allow(hand[k], c);
+        FHE.allow(next, c);
+    }
+
+    /// @notice Daily streak claim, relayed with the player's EIP-712 `Daily` signature. Once per UTC day; claiming on the
+    ///         day after the last claim extends the streak, otherwise it restarts at 1. Mints 10 + 5 per extra streak day.
+    function claimDaily(address player, uint32 day, uint64 deadline, bytes calldata sig) external {
+        if (address(gems) == address(0)) revert BadPhase();
+        if (day != uint32(block.timestamp / 1 days) || day <= lastDay[player]) revert BadDay();
+        _checkSig(player, keccak256(abi.encode(DAILY_TYPEHASH, player, day, deadline)), deadline, sig);
+        uint16 s = lastDay[player] + 1 == day ? streak[player] + 1 : 1;
+        streak[player] = s;
+        lastDay[player] = day;
+        uint16 bonusDays = s - 1 > DAILY_MAX_BONUS_DAYS ? DAILY_MAX_BONUS_DAYS : s - 1;
+        uint64 amount = DAILY_BASE + DAILY_STEP * bonusDays;
+        euint64 a = FHE.asEuint64(amount);
+        FHE.allowTransient(a, address(gems));
+        gems.mint(player, a);
+        emit DailyClaimed(player, day, s, amount);
+    }
+
+    function skinPrice(uint8 skin) public pure returns (uint64) {
+        if (skin == 1) return 60;
+        if (skin == 2) return 90;
+        if (skin == 3) return 120;
+        revert BadSkin();
+    }
+
+    /// @notice Buy a skin with Gems, relayed with the player's EIP-712 `BuySkin` signature. The price is burned only if the
+    ///         encrypted balance covers it (ERC7984's encrypted check: a short balance burns 0, no revert, no leak). The
+    ///         encrypted "owns" flag is OR-ed with success and granted to the player, who decrypts whether it worked.
+    function buySkin(address player, uint8 skin, uint64 deadline, bytes calldata sig) external {
+        if (address(gems) == address(0)) revert BadPhase();
+        uint64 price = skinPrice(skin);
+        bytes32 digest = _checkSig(player, keccak256(abi.encode(BUY_TYPEHASH, player, skin, deadline)), deadline, sig);
+        _use(digest);
+        euint64 p = FHE.asEuint64(price);
+        FHE.allowTransient(p, address(gems));
+        euint64 burned = gems.burn(player, p);
+        ebool ok = FHE.eq(burned, price);
+        ebool prev = _skins[player][skin];
+        ebool owns = FHE.isInitialized(prev) ? FHE.or(prev, ok) : ok;
+        FHE.allowThis(owns);
+        FHE.allow(owns, player);
+        _skins[player][skin] = owns;
+        emit SkinPurchase(player, skin, FHE.toBytes32(owns));
     }
 
     // ------------------------------------------------------------------ views
@@ -435,6 +593,20 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         return (FHE.toBytes32(_chest[id][0]), FHE.toBytes32(_chest[id][1]));
     }
 
+    function coachOf(uint256 id, uint8 seat) external view returns (address) {
+        return _coach[id][seat];
+    }
+
+    /// @notice The winner's Gems reward handle (the winner can user-decrypt it; ERC7984 grants it).
+    function rewardOf(uint256 id) external view returns (bytes32) {
+        return FHE.toBytes32(_reward[id]);
+    }
+
+    /// @notice Encrypted "owns skin" flags (skins 1..3); each readable only by the player.
+    function skinsOf(address a) external view returns (bytes32[3] memory out) {
+        for (uint8 s = 1; s <= SKINS; s++) out[s - 1] = FHE.toBytes32(_skins[a][s]);
+    }
+
     function statsOf(address a) external view returns (uint32 games, uint32 wins) {
         Stats storage s = _stats[a];
         return (s.games, s.wins);
@@ -450,9 +622,15 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
 
     // ------------------------------------------------------------------ internals
 
-    function _checkSig(address signer, bytes32 structHash, uint64 deadline, bytes calldata sig) internal view {
+    function _checkSig(address signer, bytes32 structHash, uint64 deadline, bytes calldata sig) internal view returns (bytes32 digest) {
         if (block.timestamp > deadline) revert Expired();
-        if (ECDSA.recover(_hashTypedDataV4(structHash), sig) != signer) revert BadSig();
+        digest = _hashTypedDataV4(structHash);
+        if (ECDSA.recover(digest, sig) != signer) revert BadSig();
+    }
+
+    function _use(bytes32 digest) internal {
+        if (usedSig[digest]) revert Used();
+        usedSig[digest] = true;
     }
 
     function _word(bytes calldata data, uint256 i) internal pure returns (uint256 v) {

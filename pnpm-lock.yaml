@@ -13,6 +13,9 @@ importers:
       '@fhevm/solidity':
         specifier: 0.13.4
         version: 0.13.4
+      '@openzeppelin/confidential-contracts':
+        specifier: 0.5.3
+        version: 0.5.3(@fhevm/solidity@0.13.4)(@openzeppelin/contracts-upgradeable@5.1.0(@openzeppelin/contracts@5.6.1))(@openzeppelin/contracts@5.6.1)
       '@openzeppelin/contracts':
         specifier: ^5.4.0
         version: 5.6.1
@@ -696,6 +699,13 @@ packages:
   '@nomicfoundation/solidity-analyzer@0.1.2':
     resolution: {integrity: sha512-q4n32/FNKIhQ3zQGGw5CvPF6GTvDCpYwIf7bEY/dZTZbgfDsHyjJwURxUJf3VQuuJj+fDIFl4+KkBVbw4Ef6jA==}
     engines: {node: '>= 12'}
+
+  '@openzeppelin/confidential-contracts@0.5.3':
+    resolution: {integrity: sha512-de4/+oM8IAaD3IaAOlexZYxupvo4U1rr/SxlfYQ+QveILVrmuyPvE/GlwDCeGdKRsxea22+6ay0CgchTjmlsCA==}
+    peerDependencies:
+      '@fhevm/solidity': 0.11.1
+      '@openzeppelin/contracts': ^5.6.1
+      '@openzeppelin/contracts-upgradeable': ^5.6.1
 
   '@openzeppelin/contracts-upgradeable@5.1.0':
     resolution: {integrity: sha512-AIElwP5Ck+cslNE+Hkemf5SxjJoF4wBvvjxc27Rp+9jaPs/CLIaUBMYe1FNzhdiN0cYuwGRmYaRHmmntuiju4Q==}
@@ -2949,9 +2959,19 @@ snapshots:
       '@nomicfoundation/solidity-analyzer-linux-x64-musl': 0.1.2
       '@nomicfoundation/solidity-analyzer-win32-x64-msvc': 0.1.2
 
+  '@openzeppelin/confidential-contracts@0.5.3(@fhevm/solidity@0.13.4)(@openzeppelin/contracts-upgradeable@5.1.0(@openzeppelin/contracts@5.6.1))(@openzeppelin/contracts@5.6.1)':
+    dependencies:
+      '@fhevm/solidity': 0.13.4
+      '@openzeppelin/contracts': 5.6.1
+      '@openzeppelin/contracts-upgradeable': 5.1.0(@openzeppelin/contracts@5.6.1)
+
   '@openzeppelin/contracts-upgradeable@5.1.0(@openzeppelin/contracts@5.1.0)':
     dependencies:
       '@openzeppelin/contracts': 5.1.0
+
+  '@openzeppelin/contracts-upgradeable@5.1.0(@openzeppelin/contracts@5.6.1)':
+    dependencies:
+      '@openzeppelin/contracts': 5.6.1
 
   '@openzeppelin/contracts@5.1.0': {}
 
