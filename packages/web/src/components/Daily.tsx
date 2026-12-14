@@ -36,7 +36,7 @@ export function Daily() {
       sfx("reward", 0.8);
       buzz([30, 40, 90]);
       setTimeout(() => setStamp(false), 2200);
-      setRes({ text: "Clocked in. Your Gem reward was minted as an encrypted amount: reveal it in the Shop.", tx: r.hash });
+      setRes({ text: "Clocked in. Your Gem reward was minted as an encrypted amount: reveal it in the Shop.", tx: r.tx });
       refreshStats();
     } catch (e) {
       setRes({ text: (e as Error).message, bad: true });

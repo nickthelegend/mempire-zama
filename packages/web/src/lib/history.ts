@@ -1,5 +1,5 @@
 /** The battles this browser key played, newest first (the chain keeps the real record; this is just the list). */
-export type Played = { id: string; foe: string; at: number; result?: "win" | "loss" | "draw" };
+export type Played = { id: string; matchId?: string; foe: string; at: number; result?: "win" | "loss" | "draw" };
 const KEY = "mempire.matches.v1";
 export function playedMatches(): Played[] {
   try {

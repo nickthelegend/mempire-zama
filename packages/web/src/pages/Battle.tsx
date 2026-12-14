@@ -28,7 +28,7 @@ const PLAY_TPS = 40;
 const SPELL = 5;
 type Pick = { slot: number; spot: number };
 type Hand = { cards: number[]; next: number; ms: number; wave: number };
-type Info = { contract: Hex; relayer: Hex; ai: Hex };
+type Info = { contract: Hex; relayer: Hex; ai: Hex; coach?: Hex };
 
 const spotName = (card: number, spot: number) => (ROSTER[card]?.archetype === SPELL ? SPELL_SPOT_NAMES : UNIT_SPOT_NAMES)[spot % SPOTS];
 const costOf = (card: number) => ARCHETYPE_COST[ROSTER[card].archetype];
@@ -141,7 +141,7 @@ export function Battle({ id }: { id: string }) {
       const enc = await encryptU8s(me, info.contract, info.relayer, deck);
       setDeckStep({ step: 2, ms: enc.ms });
       const d = mkDeadline();
-      const sig = await signDeck(me, info.contract, BigInt(match.id), mySeat, enc.handles, d);
+      const sig = await signDeck(me, info.contract, BigInt(match.matchId ?? match.id), mySeat, enc.handles, d);
       const m = await api.deck(match.id, { address: me.address, handles: enc.handles, proof: enc.proof, deadline: d.toString(), sig });
       sessionStorage.setItem(`mempire.deck.${match.id}`, "1");
       setMatch(m);
@@ -167,7 +167,7 @@ export function Battle({ id }: { id: string }) {
     setHandErr(null);
     (async () => {
       try {
-        const h = await handHandles(info.contract, match.id, mySeat);
+        const h = await handHandles(info.contract, match.matchId ?? match.id, mySeat);
         const r = await readMine(me, info.contract, [...h.hand, h.next]);
         if (!on) return;
         setHand({ cards: r.values.slice(0, 4), next: r.values[4], ms: r.ms, wave: handWave });
@@ -243,7 +243,7 @@ export function Battle({ id }: { id: string }) {
       const b = picks[1] ? playByte(picks[1].slot, picks[1].spot) : playByte(null, 0);
       const enc = await encryptU8s(me, info.contract, info.relayer, [a, b]);
       const d = mkDeadline();
-      const sig = await signSeal(me, info.contract, BigInt(match.id), match.wave, mySeat, enc.handles[0], enc.handles[1], d);
+      const sig = await signSeal(me, info.contract, BigInt(match.matchId ?? match.id), match.wave, mySeat, enc.handles[0], enc.handles[1], d);
       const m = await api.seal(match.id, { address: me.address, wave: match.wave, playA: enc.handles[0], playB: enc.handles[1], proof: enc.proof, deadline: d.toString(), sig });
       setMatch(m);
       setSealing({ busy: false, ms: enc.ms });
@@ -294,7 +294,7 @@ export function Battle({ id }: { id: string }) {
     if (!info || !match) return;
     setPeek({ busy: true });
     try {
-      const h = await handHandles(info.contract, match.id, 1 - mySeat);
+      const h = await handHandles(info.contract, match.matchId ?? match.id, 1 - mySeat);
       const r = await tryRead(me, info.contract, h.hand[0]);
       setPeek(r.ok ? { busy: false, ok: true, text: `The KMS answered ${r.value}. That would be a bug.` } : { busy: false, ok: false, text: `Refused by the Zama KMS in ${r.ms} ms: ${r.code}. Their hand is granted to their key only.` });
       sfx(r.ok ? "reward" : "error", 0.5);
@@ -339,13 +339,13 @@ export function Battle({ id }: { id: string }) {
   const [coachBusy, setCoachBusy] = useState(false);
   async function toggleCoach() {
     if (!match || !info) return;
-    const coach = match.coachAddress;
+    const coach = match.coachAddress ?? info.coach;
     if (!coach) return setToast("Setup required: the relay has no coach key yet.");
     setCoachBusy(true);
     try {
       const on = !match.coachOn;
       const d = mkDeadline();
-      const sig = await signCoach(me, info.contract, BigInt(match.id), mySeat, coach, on, d);
+      const sig = await signCoach(me, info.contract, BigInt(match.matchId ?? match.id), mySeat, coach, on, d);
       setMatch(await api.coach(match.id, { address: me.address, on, deadline: d.toString(), sig }));
       sfx(on ? "reward" : "click", 0.5);
     } catch (e) {
@@ -409,7 +409,7 @@ export function Battle({ id }: { id: string }) {
     return () => clearTimeout(t);
   }, [vs, match?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (match && seat >= 0) rememberMatch({ id: match.id, foe: match.seats[1 - mySeat]?.name ?? "?", at: Date.now(), result: match.result ? (match.result.winner === 2 ? "draw" : match.result.winner === mySeat ? "win" : "loss") : undefined });
+    if (match && seat >= 0) rememberMatch({ id: match.id, matchId: match.matchId, foe: match.seats[1 - mySeat]?.name ?? "?", at: Date.now(), result: match.result ? (match.result.winner === 2 ? "draw" : match.result.winner === mySeat ? "win" : "loss") : undefined });
   }, [match?.id, match?.result?.winner, seat]); // eslint-disable-line react-hooks/exhaustive-deps
   const showResult = over && !view.playing;
   useEffect(() => {
@@ -430,7 +430,7 @@ export function Battle({ id }: { id: string }) {
       <div className="lobby">
         <button className="round" onClick={() => go("/")} aria-label="Leave">✕</button>
         <img className="lobbyart" src="/ui/item-vs.webp" alt="" />
-        <b className="display" style={{ fontSize: 30 }}>Friend battle #{match.id}</b>
+        <b className="display" style={{ fontSize: 30 }}>Friend battle {match.id}</b>
         {amHost ? (
           <>
             <p className="dim">Send this link. When your friend joins, the contract opens the match and you both seal your decks.</p>
@@ -702,7 +702,7 @@ function Receipts({ match, info, onClose }: { match: Match; info: Info | null; o
           </div>
           {match.result ? <p className="dim small mono" style={{ overflowWrap: "anywhere" }}>final state hash {match.result.finalHash}</p> : null}
           <p className="dim small">Anyone can replay this battle: the seed and every revealed play are on-chain, and the engine is deterministic.</p>
-          <Btn label="REPLAY + VERIFY FROM CHAIN" tone="blue" size="sm" onClick={() => go(`/verify/${match.id}`)} />
+          <Btn label="REPLAY + VERIFY FROM CHAIN" tone="blue" size="sm" onClick={() => go(`/verify/${match.matchId ?? match.id}`)} />
         </div>
       </div>
     </div>
@@ -750,7 +750,7 @@ function Result({ match, mySeat, foe, onReceipts }: { match: Match; mySeat: 0 | 
         </div></div>
         <div className="row" style={{ marginTop: 14 }}>
           <Btn label="HOME" tone="ghost" onClick={() => go("/")} />
-          <Btn label="VERIFY" tone="blue" onClick={() => go(`/verify/${match.id}`)} />
+          <Btn label="VERIFY" tone="blue" onClick={() => go(`/verify/${match.matchId ?? match.id}`)} />
         </div>
       </div>
     </div>

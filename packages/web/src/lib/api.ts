@@ -20,22 +20,25 @@ export type Match = {
   chest?: { card: number; rarity: number };
   taunts: { wave: number; text: string }[];
   txs: Tx[];
+  mode?: "ai" | "friend";
+  matchId?: string; // on-chain id: sign with this (equals id for AI matches; a friend lobby gets one on join)
+  decked?: [boolean, boolean];
   emotes?: { seat: 0 | 1; emote: Emote; at: number }[];
-  coach?: { wave: number; plays: { slot: number; spot: number }[]; text: string };
+  coach?: { wave: number; plays: { slot: number; spot: number }[]; text: string; source?: "haiku" | "heuristic" };
   coachOn?: boolean;
   coachAddress?: Hex;
 };
 export const EMOTES = ["gg", "gm", "lfg", "wagmi", "hodl"] as const;
 export type Emote = (typeof EMOTES)[number];
 export type SignDomain = { name: string; version: string; verifyingContract: Hex };
-export type Info = { contract: Hex; relayer: Hex; relayerEth: string; ai: Hex; llm: boolean | string; live: boolean | number; gems?: Hex; signDomain?: SignDomain };
+export type Info = { contract: Hex; relayer: Hex; relayerEth: string; ai: Hex; llm: boolean | string; live: boolean | number; gems?: Hex; coach?: Hex; signDomain?: SignDomain };
 export type Stats = {
   games: number; wins: number; owned: number[];
   streak?: number; lastDay?: number; claimedToday?: boolean;
   gemsHandle?: Hex | null; gemsContract?: Hex; skinHandles?: (Hex | null)[]; skinContract?: Hex; prices?: number[];
 };
 export type BoardRow = { address: Hex; name: string; games: number; wins: number };
-export type MyMatch = { id: string; foe: string; phase: Phase; winner?: number; mySeat: number; at: number };
+export type MyMatch = { id: string; matchId?: string; mode?: "ai" | "friend"; foeAddress?: Hex; foe: string; phase: Phase; winner?: number; mySeat: number; at: number };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
@@ -67,8 +70,8 @@ export const api = {
   join: (id: string, address: Hex, name: string) => call<Match>(`/api/matches/${id}/join`, { method: "POST", body: JSON.stringify({ address, name }) }),
   emote: (id: string, address: Hex, emote: Emote) => call<Match>(`/api/matches/${id}/emote`, { method: "POST", body: JSON.stringify({ address, emote }) }),
   coach: (id: string, body: { address: Hex; on: boolean; deadline: string; sig: Hex }) => call<Match>(`/api/matches/${id}/coach`, { method: "POST", body: JSON.stringify(body) }),
-  daily: (body: { address: Hex; day: number; deadline: string; sig: Hex }) => call<{ hash?: Hex; streak?: number }>("/api/daily", { method: "POST", body: JSON.stringify(body) }),
-  buy: (body: { address: Hex; skin: number; deadline: string; sig: Hex }) => call<{ hash?: Hex }>("/api/shop/buy", { method: "POST", body: JSON.stringify(body) }),
+  daily: (body: { address: Hex; day: number; deadline: string; sig: Hex }) => call<{ tx?: Hex; streak?: number }>("/api/daily", { method: "POST", body: JSON.stringify(body) }),
+  buy: (body: { address: Hex; skin: number; deadline: string; sig: Hex }) => call<{ tx?: Hex }>("/api/shop/buy", { method: "POST", body: JSON.stringify(body) }),
   leaderboard: () => call<{ rows: BoardRow[] }>("/api/leaderboard"),
   myMatches: (address: Hex) => call<{ rows: MyMatch[] }>(`/api/matches?address=${address}`),
   deck: (id: string, body: { address: Hex; handles: Hex[]; proof: Hex; deadline: string; sig: Hex }) =>

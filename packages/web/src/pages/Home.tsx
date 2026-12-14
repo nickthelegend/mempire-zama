@@ -101,9 +101,9 @@ export function Home() {
             {playedMatches().slice(0, 5).map((m) => (
               <div key={m.id} className="histrow">
                 <span className={`res ${m.result ?? "live"}`}>{m.result === "win" ? "WIN" : m.result === "loss" ? "LOSS" : m.result === "draw" ? "DRAW" : "LIVE"}</span>
-                <span className="grow">#{m.id} vs {m.foe}</span>
+                <span className="grow">{m.matchId ? `#${m.matchId}` : m.id} vs {m.foe}</span>
                 <button className="tag" onClick={() => go(`/m/${m.id}`)}>open</button>
-                <button className="tag gold" onClick={() => go(`/verify/${m.id}`)}>verify</button>
+                {m.matchId && m.result ? <button className="tag gold" onClick={() => go(`/verify/${m.matchId}`)}>verify</button> : null}
               </div>
             ))}
           </div>

@@ -47,10 +47,10 @@ export function Shop() {
       setOwned(o);
       if (o[skin]) {
         sfx("reward", 0.7);
-        setMsg({ text: `${SKINS[skin].name} is yours. The contract checked your encrypted balance without ever seeing it.`, tx: r.hash });
+        setMsg({ text: `${SKINS[skin].name} is yours. The contract checked your encrypted balance without ever seeing it.`, tx: r.tx });
       } else {
         sfx("error", 0.5);
-        setMsg({ text: "Not enough Gems. Nothing was spent, and nobody learned your balance: the contract's check stayed encrypted.", tx: r.hash, bad: true });
+        setMsg({ text: "Not enough Gems. Nothing was spent, and nobody learned your balance: the contract's check stayed encrypted.", tx: r.tx, bad: true });
       }
       void g.reveal(fresh);
     } catch (e) {
