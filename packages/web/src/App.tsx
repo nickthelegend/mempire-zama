@@ -11,6 +11,7 @@ import { player, loadProfile } from "./lib/burner.ts";
 import { go, useHash, useStats } from "./lib/hooks.ts";
 import { isMuted, onMuted, setMuted } from "./lib/sfx.ts";
 import { Chip } from "./components/kit.tsx";
+import { useShownGems } from "./lib/gems.ts";
 
 const TABS = [
   { path: "/", label: "Home", icon: "/ui/nav-home.webp" },
@@ -23,7 +24,7 @@ const TABS = [
 export default function App() {
   const route = useHash();
   const me = player();
-  const battle = route.match(/^\/m\/(\d+)/);
+  const battle = route.match(/^\/m\/([A-Za-z0-9]+)/); // AI matches: on-chain id; friend lobbies: a 6-letter code
   const verify = route.match(/^\/verify\/(\d+)/);
   if (battle) {
     return (
@@ -56,6 +57,7 @@ export default function App() {
 
 function TopBar({ addr }: { addr: `0x${string}` }) {
   const { stats } = useStats(addr);
+  const gemsShown = useShownGems();
   const name = loadProfile().name || "New Emperor";
   return (
     <header className="topbar">
@@ -66,7 +68,7 @@ function TopBar({ addr }: { addr: `0x${string}` }) {
       </div>
       <Chip icon="/ui/crown.webp" value={stats ? stats.wins : "–"} label="wins on Sepolia" />
       <button className="chipbtn" onClick={() => go("/shop")} aria-label="Gems: encrypted, open the shop to reveal">
-        <Chip icon="/ui/item-gem.webp" value="🔒" label="Gems (encrypted)" />
+        <Chip icon="/ui/item-gem.webp" value={gemsShown ?? "🔒"} label={gemsShown === null ? "Gems (encrypted)" : "Gems (decrypted for you only)"} />
       </button>
       <MuteButton />
     </header>

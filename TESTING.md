@@ -103,3 +103,11 @@ the wave countdown kept running after both sides sealed (hidden now); a relay re
 from their proof files); and the relay's proof files logged the coach's view of the player's hand and its tips (now they
 record only that a tip was given; the existing match-1 proof was scrubbed the same way).
 
+
+### Daily, Gems and Shop through the UI (hosted app, fresh browser key)
+
+| Step | Result |
+|---|---|
+| Home → CLOCK IN | signed `Daily`, minted in 14.5 s; streak 1, "CLOCKED IN" |
+| Shop → REVEAL | the browser user-decrypted its ERC-7984 balance through the KMS in 6.6 s: **10 Gems** |
+| Buy Classic Daylight (60) | tx confirmed, no revert; decrypting the encrypted ownership flag says no, so the app shows "Not enough Gems. Nothing was spent" |

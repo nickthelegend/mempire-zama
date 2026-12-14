@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Hex } from "viem";
 import type { Stats } from "./api.ts";
 import { player } from "./burner.ts";
@@ -32,6 +32,22 @@ export function equipSkin(id: number) {
 /** Call before an arena mounts: textures are painted once per mount. */
 export const applyEquippedSkin = () => setArenaSkin(SKINS[equippedSkin()].key);
 
+// The last balance this tab decrypted, shown in the top bar until hidden (it never leaves the browser).
+let shown: number | null = null;
+const subs = new Set<(v: number | null) => void>();
+const publish = (v: number | null) => {
+  shown = v;
+  subs.forEach((f) => f(v));
+};
+export function useShownGems() {
+  const [v, setV] = useState(shown);
+  useEffect(() => {
+    subs.add(setV);
+    return () => void subs.delete(setV);
+  }, []);
+  return v;
+}
+
 /** Decrypt your Gems balance with your own key (the token is ERC-7984: nobody else can read it). */
 export function useGemsReveal() {
   const [gems, setGems] = useState<{ value: number; ms: number } | null>(null);
@@ -39,19 +55,23 @@ export function useGemsReveal() {
   const [err, setErr] = useState<string | null>(null);
   async function reveal(stats: Stats | null) {
     if (!stats?.gemsContract) return setErr("Setup required: the relay doesn't report a Gems contract yet.");
-    if (!stats.gemsHandle) return setGems({ value: 0, ms: 0 });
+    if (!stats.gemsHandle) {
+      publish(0);
+      return setGems({ value: 0, ms: 0 });
+    }
     setBusy(true);
     setErr(null);
     try {
       const r = await readMine(player(), stats.gemsContract, [stats.gemsHandle as Hex]);
       setGems({ value: r.values[0], ms: r.ms });
+      publish(r.values[0]);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
       setBusy(false);
     }
   }
-  return { gems, busy, err, reveal, hide: () => setGems(null) };
+  return { gems, busy, err, reveal, hide: () => (setGems(null), publish(null)) };
 }
 
 /** Which skins you own: each is an encrypted bool only your key can decrypt. */
