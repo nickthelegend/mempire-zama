@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AI_DECKS, FP, NONE, ROSTER, STARTER_DECK, TOTAL_WAVES, WAVE_TICKS, elixirOf, replay, resultTick, finalResult, type Wave } from "@mempire/sim";
 
-import { decide } from "../src/ai.ts";
+import { decide, namesHiddenCard } from "../src/ai.ts";
 
 test("AI plans are affordable, use distinct hand slots and encode slot | spot << 3", () => {
   const s = replay(3, undefined, [], 0);
@@ -51,4 +51,14 @@ test("two heuristic seats play a full match that the engine can settle determini
   const a = finalResult(replay(11, undefined, waves, resultTick(waves.length)));
   const b = finalResult(replay(11, undefined, waves, resultTick(waves.length)));
   assert.deepEqual(a, b);
+});
+
+test("taunts that name an unrevealed card are caught; revealed cards and plain trash talk pass", () => {
+  const pepe = ROSTER.findIndex((c) => c.ticker === "PEPE");
+  const tsla = ROSTER.findIndex((c) => c.ticker === "TSLA");
+  assert.ok(pepe >= 0 && tsla >= 0);
+  assert.equal(namesHiddenCard("Bro really thinks his PEPE stack is gonna survive", []), true);
+  assert.equal(namesHiddenCard("your $pepe is cooked", [tsla]), true);
+  assert.equal(namesHiddenCard("Your TSLA better have brakes", [tsla]), false);
+  assert.equal(namesHiddenCard("Bring your best, bestie. My crowns are stacking.", []), false);
 });

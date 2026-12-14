@@ -216,6 +216,7 @@ export function createMatches() {
       towers: board.towers.map((t) => t.hp),
       lastPlays: last ? describePlays(last.cards, last.spots) : "",
       aiName: AI_NAME,
+      revealed: it.m.waves.slice(0, wave).flatMap((w) => w.cards),
     }).then((text) => {
       if (text) {
         it.m.taunts.push({ wave, text });

@@ -115,13 +115,27 @@ export function decide(state: SimState, seat: Seat, hand: number[]): Plan {
 
 // ------------------------------------------------------------------ taunts
 
-export async function taunt(input: { wave: number; crowns: [number, number]; towers: number[]; lastPlays: string; aiName: string }): Promise<string | undefined> {
+const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * True if `text` names a roster card (ticker or name) that isn't in `revealed`. A taunt that names an unrevealed card
+ * would look like a leak even when it's a guess, so such taunts are dropped.
+ */
+export function namesHiddenCard(text: string, revealed: number[]): boolean {
+  const ok = new Set(revealed);
+  return ROSTER.some((c, id) => {
+    if (ok.has(id)) return false;
+    const words = [c.ticker, c.name].filter((w) => w && w.length >= 2);
+    return words.some((w) => new RegExp(`(^|[^A-Za-z0-9])\\$?${esc(w)}(?![A-Za-z0-9])`, "i").test(text));
+  });
+}
+
+export async function taunt(input: { wave: number; crowns: [number, number]; towers: number[]; lastPlays: string; aiName: string; revealed: number[] }): Promise<string | undefined> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return undefined;
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 15_000);
   try {
-    const system = `You are ${input.aiName}, the AI opponent in Mempire, a Clash Royale-style card battle where the fighters are coins, stocks and memes (BTC, NVDA, DOGE, PEPE...). Write ONE short Gen Z trash-talk line (max 14 words) to the human before this wave. Playful, never offensive, no hashtags, no quotes, no emojis except at most one. Don't reveal or guess any hidden cards, and never name a card unless it appears in the plays already revealed below.`;
+    const system = `You are ${input.aiName}, the AI opponent in Mempire, a Clash Royale-style card battle where the fighters are coins, stocks and memes. Write ONE short Gen Z trash-talk line (max 14 words) to the human before this wave. Playful, never offensive, no hashtags, no quotes, no emojis except at most one. Don't reveal or guess any hidden cards, and never name a card unless it appears in the plays already revealed below.`;
     const user = `Wave ${input.wave + 1}. Crowns: you ${input.crowns[1]}, human ${input.crowns[0]}. Tower HP (human L, R, king, you L, R, king): ${input.towers.join(", ")}. Last wave: ${input.lastPlays || "nothing yet, the match just started"}.`;
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -132,6 +146,10 @@ export async function taunt(input: { wave: number; crowns: [number, number]; tow
     const j = (await r.json()) as { content?: { type: string; text?: string }[]; error?: { message?: string } };
     if (!r.ok) throw new Error(`LLM ${r.status}: ${j.error?.message ?? "error"}`);
     const text = (j.content ?? []).map((c) => c.text ?? "").join("").replace(/[\r\n]+/g, " ").replace(/^["']|["']$/g, "").trim().slice(0, 140);
+    if (text && namesHiddenCard(text, input.revealed)) {
+      console.warn(`[ai] taunt dropped: it named a card that hasn't been revealed`);
+      return undefined;
+    }
     return text || undefined;
   } catch (e) {
     console.warn(`[ai] taunt failed, none shown: ${(e as Error).message.slice(0, 160)}`);
@@ -169,7 +187,7 @@ async function haiku(system: string, user: string, label: string): Promise<strin
 /** The opt-in coach's tip: Haiku explains the heuristic's suggested plays for the seat's own (decrypted) hand. */
 export async function coachTip(input: { wave: number; hand: string[]; next: string; crowns: [number, number]; towers: number[]; seat: 0 | 1; suggestion: string }) {
   const me = input.seat;
-  const system = `You are a friendly Clash Royale-style coach in Mempire, where fighters are coins, stocks and memes. The player opted you in, so you can see their hidden hand. In ONE or two short sentences (max 35 words), tell them what to play this wave and why. Use the suggested plays. Plain words, no emojis, no markdown.`;
+  const system = `You are a friendly Clash Royale-style coach in Mempire, where fighters are coins, stocks and memes. The player opted you in, so you can see their hidden hand. In ONE or two short sentences (max 35 words), tell them what to play this wave and why. Use the suggested plays. Name cards by ticker and never mention slot numbers (the player doesn't see them). Plain words, no emojis, no markdown.`;
   const user = `Wave ${input.wave + 1}. Their hand: ${input.hand.join(", ")}; next card: ${input.next}. Crowns: them ${input.crowns[me]}, opponent ${input.crowns[1 - me]}. Tower HP (seat 0 L, R, king, seat 1 L, R, king; they are seat ${me}): ${input.towers.join(", ")}. Suggested: ${input.suggestion}.`;
   return haiku(system, user, "coach tip");
 }
