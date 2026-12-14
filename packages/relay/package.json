@@ -7,6 +7,7 @@
   "scripts": {
     "start": "tsx src/server.ts",
     "e2e": "tsx src/e2e.ts",
+    "e2e:v2": "tsx src/e2e-v2.ts",
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },

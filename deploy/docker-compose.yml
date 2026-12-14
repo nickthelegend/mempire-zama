@@ -8,6 +8,7 @@ services:
     volumes:
       - ../packages/relay/.env:/app/packages/relay/.env:ro
       - mempire-proof:/app/docs/proof
+      - mempire-state:/app/packages/relay/state
     networks: [coolify]
     labels:
       - traefik.enable=true
@@ -19,6 +20,7 @@ services:
       - traefik.http.services.hk-mempire-zama.loadbalancer.server.port=8797
 volumes:
   mempire-proof:
+  mempire-state:
 networks:
   coolify:
     external: true

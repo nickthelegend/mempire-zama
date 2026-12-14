@@ -57,9 +57,9 @@ export async function userDecrypt(sdk: ZamaSDK, handles: Hex[], contract: Addres
 }
 
 /** One user-decryption attempt with no retries: used to show that a hand is NOT readable by the relayer. */
-export async function tryDecrypt(sdk: ZamaSDK, handle: Hex): Promise<{ ok: true; value: number } | { ok: false; code: string; message: string }> {
+export async function tryDecrypt(sdk: ZamaSDK, handle: Hex, contract: Address = CONTRACT): Promise<{ ok: true; value: number } | { ok: false; code: string; message: string }> {
   try {
-    const r = await sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress: CONTRACT }]);
+    const r = await sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress: contract }]);
     return { ok: true, value: Number(r[handle as keyof typeof r]) };
   } catch (e) {
     const err = e as Error & { code?: string };

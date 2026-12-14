@@ -16,10 +16,13 @@ loadEnv({ path: join(homedir(), ".config", "grokbot", "anthropic.env"), quiet: t
 export const RPC_URL = process.env.SEPOLIA_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
 const deployment = JSON.parse(
   readFileSync(join(REPO_ROOT, "packages", "contracts", "deployments", "sepolia.json"), "utf8"),
-) as { MempireArena: Address; block: number };
+) as { MempireArena: Address; MempireGems?: Address; block: number };
 export const CONTRACT: Address = (process.env.MEMPIRE_ADDRESS as Address | undefined) ?? deployment.MempireArena;
+/** MempireGems (ERC-7984), v2. Undefined on a v1 deployment. */
+export const GEMS: Address | undefined = (process.env.MEMPIRE_GEMS_ADDRESS as Address | undefined) ?? deployment.MempireGems;
 export const DEPLOY_BLOCK = BigInt(deployment.block);
 export const PORT = Number(process.env.MEMPIRE_RELAY_PORT ?? 8797);
+export const STATE_DIR = process.env.MEMPIRE_STATE_DIR ?? join(REPO_ROOT, "packages", "relay", "state");
 export const PROOF_DIR = process.env.MEMPIRE_PROOF_DIR ?? join(REPO_ROOT, "docs", "proof");
 export const LLM_MODEL = process.env.MEMPIRE_LLM_MODEL ?? "claude-haiku-5-5";
 

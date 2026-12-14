@@ -3,6 +3,39 @@
 Base URL: `https://mempire-zama-api.201-18-198-162.sslip.io` (local: `http://localhost:8797`). JSON in and out, CORS open.
 Errors are `{ "error": string }` with status 400 (404 for an unknown match).
 
+## v2 additions (every v1 route and field still works)
+
+Contracts: `info.contract` (MempireArena v2) and `info.gems` (MempireGems, ERC-7984). User-decrypt a handle against the
+contract that holds it: Gems balance → `gemsContract`; skin flags, hand, next → `skinContract` / `info.contract`.
+
+- `GET /api/info` adds `gems`, `coach` (the coach key's address), and `signDomain: {name: "Mempire", version: "1", chainId, verifyingContract}`
+  (= MempireArena: it verifies Deck, Seal, Coach, Daily and BuySkin).
+- `Match` adds `mode: "ai" | "friend"`, `matchId` (on-chain id: **sign Deck/Seal/Coach with `matchId`**; equals `id` for AI
+  matches), `decked: [bool, bool]`, `emotes: {seat, emote, at}[]`, `createdAt`, and phase `"lobby"`.
+- `POST /api/matches` `{address, name, mode?: "ai" | "friend"}`. Friend mode returns phase `"lobby"`, `id` = a 6-letter
+  code, no `matchId`, and `seats[1] = {address: 0x000…000, name: "", bot: false}`.
+- `POST /api/matches/:id/join` `{address, name}` → fills seat 1, then calls `createMatch` (phase `"deck"`, `matchId` set).
+  PvP decks and seals use the same routes as AI matches; there is no AI seat, no taunts.
+- `POST /api/matches/:id/coach` `{address, on: boolean, deadline, sig}` → `setCoach`. Sign
+  `Coach(uint256 matchId, uint8 seat, address coach, bool on, uint64 deadline)` with `coach = info.coach`.
+  While on, the contract also grants the coach key every hand + next handle of that seat (now and after each refill);
+  the relay's coach decrypts them each wave and posts a suggestion.
+- `GET /api/matches/:id?address=0x…` → for the requesting seat only: `coachOn: boolean`, `coachAddress`, and
+  `coach?: {wave, plays: {slot, spot}[], text, source: "haiku" | "heuristic"}` (Haiku explains the heuristic's plays;
+  if Haiku is unavailable `source` is "heuristic" and the text is the heuristic's own reason).
+- `POST /api/matches/:id/emote` `{address, emote: "gg" | "gm" | "lfg" | "wagmi" | "hodl"}` → `Match`. The AI answers ~40%.
+- `GET /api/matches?address=0x…` → `{rows: [{id, matchId, mode, foe, foeAddress, phase, winner, mySeat, at}]}` (this relay's matches, newest first).
+- `GET /api/leaderboard` → `{rows: [{address, name, games, wins}]}`: top 20 by on-chain wins among every address in a `MatchCreated` event.
+- `GET /api/stats/:addr` → `{games, wins, owned: number[32], streak, lastDay /* floor(unix/86400), or -1 */, claimedToday,
+  gemsHandle: Hex | null, gemsContract, skinHandles: (Hex | null)[3] /* neon, golden, frozen */, skinContract, prices: [60, 90, 120]}`.
+- `POST /api/daily` `{address, day, deadline, sig}`: `day` = today's `floor(unix/86400)`. Sign
+  `Daily(address player, uint32 day, uint64 deadline)`. Mints 10 Gems + 5 per extra streak day (max +30). → `{tx, ...stats}`.
+- `POST /api/shop/buy` `{address, skin: 1 | 2 | 3, deadline, sig}`. Sign `BuySkin(address player, uint8 skin, uint64 deadline)`.
+  The price is burned only if the encrypted balance covers it (no revert, no leak); decrypt `skinHandles[skin-1]` to see
+  whether it worked. → `{tx, skin, ...stats}`.
+- Winning a match mints 50 + FHE-random 0..31 Gems to the winner (encrypted; `rewardOf(matchId)` on the arena is the handle).
+- Decks with a duplicate card are dealt as the starter deck (ETH BTC DOGE SOL WIF PEPE TSLA NVDA); nobody learns it happened.
+
 ## Interface notes (additions to the agreed interface; nothing agreed was changed)
 
 - `GET /api/info` also returns `matches` (matches this relay process has run). `live` is the **number** of matches in progress.

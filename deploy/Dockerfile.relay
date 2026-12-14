@@ -13,7 +13,7 @@ COPY packages/relay/tsconfig.json packages/relay/tsconfig.json
 COPY packages/contracts/deployments packages/contracts/deployments
 COPY packages/contracts/abi packages/contracts/abi
 COPY packages/contracts/shared packages/contracts/shared
-RUN mkdir -p docs/proof && chown -R node:node docs
+RUN mkdir -p docs/proof packages/relay/state && chown -R node:node docs packages/relay/state
 USER node
 ENV NODE_ENV=production MEMPIRE_RELAY_PORT=8797
 EXPOSE 8797

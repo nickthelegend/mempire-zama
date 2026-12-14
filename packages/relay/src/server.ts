@@ -6,11 +6,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { type Address, type Hex, formatEther, isAddress } from "viem";
 
-import { contract, publicClient } from "./chain.ts";
-import { CONTRACT, LLM_MODEL, PORT } from "./config.ts";
+import { DOMAIN, contract } from "./chain.ts";
+import { CONTRACT, GEMS, LLM_MODEL, PORT } from "./config.ts";
 import { createMatches } from "./matches.ts";
+import { createPlayers } from "./players.ts";
 
 const matches = createMatches();
+const players = createPlayers(matches.names);
 
 function body(req: IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
@@ -67,31 +69,48 @@ createServer(async (req, res) => {
   const parts = url.pathname.split("/").filter(Boolean); // api, matches, ID, action
   try {
     if (req.method === "GET" && url.pathname === "/api/info") {
-      const bal = await publicClient.getBalance({ address: matches.relayer });
+      const bal = await players.relayerBalance(matches.relayer);
       return send(res, 200, {
         contract: CONTRACT,
+        gems: GEMS ?? null,
         relayer: matches.relayer,
         relayerEth: formatEther(bal),
         ai: matches.ai,
+        coach: matches.coach ?? "Setup required: MEMPIRE_COACH_KEY",
         llm: process.env.ANTHROPIC_API_KEY ? LLM_MODEL : "Setup required: ANTHROPIC_API_KEY",
+        signDomain: { name: DOMAIN.name, version: DOMAIN.version, chainId: DOMAIN.chainId, verifyingContract: contract.address },
         ...matches.stats(),
       });
     }
-    if (req.method === "GET" && parts[0] === "api" && parts[1] === "stats" && parts[2]) {
-      const a = addr(parts[2]);
-      const [[games, wins], owned] = await Promise.all([
-        publicClient.readContract({ ...contract, functionName: "statsOf", args: [a] }),
-        publicClient.readContract({ ...contract, functionName: "ownedOf", args: [a] }),
-      ]);
-      return send(res, 200, { games: Number(games), wins: Number(wins), owned: owned.map(Number) });
+    if (req.method === "GET" && url.pathname === "/api/leaderboard") return send(res, 200, await players.leaderboard());
+    if (req.method === "GET" && parts[0] === "api" && parts[1] === "stats" && parts[2]) return send(res, 200, await players.stats(addr(parts[2])));
+    if (req.method === "POST" && url.pathname === "/api/daily") {
+      const b = await body(req);
+      return send(res, 200, await players.daily(addr(b.address), Number(b.day), big(b.deadline, "deadline"), sig(b.sig)));
+    }
+    if (req.method === "POST" && url.pathname === "/api/shop/buy") {
+      const b = await body(req);
+      return send(res, 200, await players.buy(addr(b.address), Number(b.skin), big(b.deadline, "deadline"), sig(b.sig)));
     }
     if (parts[0] !== "api" || parts[1] !== "matches") return send(res, 404, { error: "not found" });
-    if (req.method === "GET" && parts[2] && !parts[3]) return send(res, 200, matches.get(parts[2]));
+    const requester = url.searchParams.get("address") ?? undefined;
+    if (req.method === "GET" && !parts[2]) return send(res, 200, matches.list(addr(requester)));
+    if (req.method === "GET" && parts[2] && !parts[3]) return send(res, 200, matches.get(parts[2], requester));
     if (req.method !== "POST") return send(res, 404, { error: "not found" });
     const b = await body(req);
-    if (!parts[2]) return send(res, 200, await matches.create(addr(b.address), String(b.name ?? "")));
+    if (!parts[2]) {
+      const mode = b.mode === "friend" ? "friend" : "ai";
+      return send(res, 200, await matches.create(addr(b.address), String(b.name ?? ""), mode));
+    }
     const id = parts[2];
     switch (parts[3]) {
+      case "join":
+        return send(res, 200, await matches.join(id, addr(b.address), String(b.name ?? "")));
+      case "coach":
+        if (typeof b.on !== "boolean") throw new Error("on must be true or false");
+        return send(res, 200, await matches.setCoach(id, addr(b.address), b.on, big(b.deadline, "deadline"), sig(b.sig)));
+      case "emote":
+        return send(res, 200, matches.emote(id, addr(b.address), String(b.emote ?? "")));
       case "deck": {
         if (!Array.isArray(b.handles) || b.handles.length !== 8) throw new Error("handles must be 8 encrypted cards");
         const handles = b.handles.map((h, i) => handle(h, `handles[${i}]`));

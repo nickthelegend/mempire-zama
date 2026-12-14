@@ -141,6 +141,39 @@ export async function taunt(input: { wave: number; crowns: [number, number]; tow
   }
 }
 
+/** One Claude Haiku call; undefined on any failure (callers show no LLM text rather than a fake one). */
+async function haiku(system: string, user: string, label: string): Promise<string | undefined> {
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return undefined;
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 15_000);
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      signal: ctrl.signal,
+      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: LLM_MODEL, max_tokens: 120, thinking: { type: "disabled" }, system, messages: [{ role: "user", content: user }] }),
+    });
+    const j = (await r.json()) as { content?: { type: string; text?: string }[]; error?: { message?: string } };
+    if (!r.ok) throw new Error(`LLM ${r.status}: ${j.error?.message ?? "error"}`);
+    const text = (j.content ?? []).map((c) => c.text ?? "").join("").replace(/[\r\n]+/g, " ").replace(/^["']|["']$/g, "").trim().slice(0, 220);
+    return text || undefined;
+  } catch (e) {
+    console.warn(`[ai] ${label} failed: ${(e as Error).message.slice(0, 160)}`);
+    return undefined;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** The opt-in coach's tip: Haiku explains the heuristic's suggested plays for the seat's own (decrypted) hand. */
+export async function coachTip(input: { wave: number; hand: string[]; next: string; crowns: [number, number]; towers: number[]; seat: 0 | 1; suggestion: string }) {
+  const me = input.seat;
+  const system = `You are a friendly Clash Royale-style coach in Mempire, where fighters are coins, stocks and memes. The player opted you in, so you can see their hidden hand. In ONE or two short sentences (max 35 words), tell them what to play this wave and why. Use the suggested plays. Plain words, no emojis, no markdown.`;
+  const user = `Wave ${input.wave + 1}. Their hand: ${input.hand.join(", ")}; next card: ${input.next}. Crowns: them ${input.crowns[me]}, opponent ${input.crowns[1 - me]}. Tower HP (seat 0 L, R, king, seat 1 L, R, king; they are seat ${me}): ${input.towers.join(", ")}. Suggested: ${input.suggestion}.`;
+  return haiku(system, user, "coach tip");
+}
+
 export const describePlays = (cards: number[], spots: number[]) =>
   cards
     .map((c, i) => (c === NONE || c >= ROSTER.length ? null : `${i < 2 ? "human" : "AI"} played ${ROSTER[c].ticker} (${["Tank", "Swarm", "Ranged", "Splash", "Support", "Spell"][ROSTER[c].archetype]}) at spot ${spots[i]}`))

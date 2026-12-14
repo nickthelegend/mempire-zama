@@ -11,5 +11,5 @@
     "resolveJsonModule": true,
     "types": ["node"]
   },
-  "include": ["src", "test", "../contracts/abi/MempireArena.ts", "../contracts/shared/roster.ts"]
+  "include": ["src", "test", "../contracts/abi/MempireArena.ts", "../contracts/abi/MempireGems.ts", "../contracts/shared/roster.ts"]
 }
