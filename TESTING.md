@@ -73,6 +73,9 @@ Zama KMS (5.2 s for the first hand). 4 waves, the AI won 0–1 on crowns.
 The app's Verify page then read the match straight from the contract, replayed it in the browser and matched the settled
 final hash `0x…d143ae35`, the winner and the crowns. Proof file: [docs/proof/browser/match-3.json](docs/proof/browser/match-3.json).
 
+Peek test on the hosted app (https://mempire-zama.vercel.app/#/m/3) from a fresh browser key: "👀 Try to peek at their
+hand" asked the Zama KMS for the AI's hand and was refused in 2,027 ms with `NOT_ENTITLED`.
+
 | Step | Tx | Gas |
 |---|---|---|
 | createMatch | [`0x4cf1c764…`](https://sepolia.etherscan.io/tx/0x4cf1c764b39fadc9933a901a33e3a73800b51e1db4d88d6a97f41cb2521b7787) | 582,150 |

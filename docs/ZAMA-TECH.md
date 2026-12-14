@@ -31,3 +31,18 @@ This list was taken from the libraries installed in this repo, not from memory:
   you don't hold, and the slot you used is never revealed.
 - **Fair randomness.** The shuffle and the chest are drawn by the coprocessor. Nobody, including us, picks them.
 - **Confidential rewards.** Your Gems and what you bought are your own business.
+
+## Known limits (stated, not hidden)
+
+- **Shuffle bias.** Fisher–Yates needs a draw in [0, i]. For ranges of 2, 4 and 8 the contract uses `FHE.randEuint8(n)`,
+  which is exact. For 3, 5, 6 and 7 it uses `FHE.rem(FHE.randEuint8(), n)`, which has a modulo bias under 1/85. Chests use
+  ranges of 32 and 64, so they're exact.
+- **The battle seed is public.** `keccak256(matchId, prevrandao)` seeds the deterministic battle engine (unit jitter), so
+  anyone can replay a match. It never touches the deal, the shuffle, chests or Gems, which all use FHE randomness.
+- **The relayer pays gas and posts every move,** but each move is the player's EIP-712 signature over the encrypted
+  handles, so the relayer can't change or invent one. It can refuse to post (liveness), and a seat that doesn't seal
+  in the 3-minute window plays nothing that wave.
+- **The coach is a relay-run key.** When a player opts in, the relay can read that player's hand for that match. That is
+  the consent the player signs; proofs record only that a tip was given.
+- **The AI seat is run by the relay**, which can decrypt the AI's own hand, never the human's (`NOT_ENTITLED`, tested on
+  Sepolia). The AI's deck is published in its proof file after each match so its play can be audited.
