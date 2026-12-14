@@ -1,0 +1,12 @@
+[
+  {
+    "network": "sepolia",
+    "chainId": 11155111,
+    "MempireArena": "0xDe24bdF2ceB28cFEF2B4D775d31181E2d455411D",
+    "relayer": "0x77e03E6cc5aaC150D8356dfD60Fc5f9b3FC657b7",
+    "deployTx": "0x1792803c5b4458ade48220e7e48bf443135ce5b1d049ace6ec32b866d19553b6",
+    "block": 12336917,
+    "deployer": "0x77e03E6cc5aaC150D8356dfD60Fc5f9b3FC657b7",
+    "deployedAt": "2026-12-14T15:59:49.802Z"
+  }
+]
