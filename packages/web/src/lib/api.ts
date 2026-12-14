@@ -52,7 +52,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     /* not json */
   }
   if (!res.ok) {
-    const msg = (body as { error?: string } | null)?.error ?? (text || `HTTP ${res.status}`);
+    const err = (body as { error?: string } | null)?.error;
+    // No JSON error means the relay itself didn't answer (down, restarting, or a proxy error page).
+    const msg = err ?? (res.status >= 500 || !text || text.trimStart().startsWith("<") ? `The Mempire relay isn't answering (HTTP ${res.status}). Try again in a minute.` : text.slice(0, 200));
     throw new Error(msg);
   }
   return body as T;

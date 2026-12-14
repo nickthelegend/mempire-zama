@@ -5,11 +5,15 @@ import { useInfo } from "../lib/hooks.ts";
 
 const ROWS: [string, string, string][] = [
   ["Your deck", "encrypted in your browser (euint8 × 8)", "nobody, ever: only the cards you play are revealed"],
-  ["The shuffle", "FHE.randEuint8 rotation + odd step, under encryption", "nobody: the order is never decrypted"],
+  ["The shuffle", "Fisher–Yates with encrypted random indices (FHE.randEuint8), swaps done with FHE.select", "nobody: the order is never decrypted"],
   ["Your hand + next card", "4 + 1 encrypted bytes, ACL'd to your key", "you, through the Zama KMS (user decryption)"],
   ["Your drops each wave", "sealed together: slot + spot in one encrypted byte", "nobody until both sides have sealed"],
   ["Which card a drop plays", "chosen by FHE.select over your hand slots", "everyone, after the wave: only card + spot, with a KMS proof"],
   ["The chest card", "FHE.randEuint8(32) and a rarity roll", "everyone, once rolled: a KMS proof the contract checks"],
+  ["Your Gems balance", "ERC-7984 confidential token (euint64); win rewards are 50 + FHE-random 0..31", "you, through the Zama KMS; the board shows wins, never balances"],
+  ["A skin purchase", "enough = balance ≥ price on ciphertexts; pays select(enough, price, 0); never reverts", "you: a failed buy looks the same as a good one to everyone else"],
+  ["Which skins you own", "one encrypted bool per skin (ebool), ORed in on purchase", "you"],
+  ["The AI coach (opt-in)", "your signed consent adds the coach key to your hand's ACL for that match", "you and the coach, only after you sign. Switch it off and later hands stop being shared (access already granted to a past hand stays)"],
 ];
 
 export function Fair() {
