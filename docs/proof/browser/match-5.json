@@ -1,0 +1,368 @@
+{
+  "id": "5",
+  "mode": "ai",
+  "phase": "over",
+  "seed": 2628725132,
+  "seats": [
+    {
+      "address": "0xf7a0CE8039839685F70C611Bf1fD7afc076d4202",
+      "name": "Tester",
+      "bot": false
+    },
+    {
+      "address": "0xf0694613F60F75FA4A186e969B0DE2153D0FbC1d",
+      "name": "Mempire AI",
+      "bot": true
+    }
+  ],
+  "decked": [
+    true,
+    true
+  ],
+  "wave": 4,
+  "waves": [
+    {
+      "cards": [
+        1,
+        255,
+        8,
+        255
+      ],
+      "spots": [
+        2,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "cards": [
+        18,
+        2,
+        4,
+        23
+      ],
+      "spots": [
+        2,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "cards": [
+        5,
+        0,
+        6,
+        14
+      ],
+      "spots": [
+        1,
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "cards": [
+        1,
+        11,
+        8,
+        27
+      ],
+      "spots": [
+        2,
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "cards": [
+        12,
+        2,
+        4,
+        23
+      ],
+      "spots": [
+        2,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "sealed": [
+    true,
+    true
+  ],
+  "suddenDeath": true,
+  "taunts": [
+    {
+      "wave": 0,
+      "text": "Bro really thinks his PEPE stack is gonna survive my first drop. Bring your best, I'm ready."
+    },
+    {
+      "wave": 1,
+      "text": "Your ETH tank is built different, but my DOT is already locked in for wave 2."
+    },
+    {
+      "wave": 2,
+      "text": "Nice swarm on WIF, but your SOL support is looking a little lonely out there."
+    },
+    {
+      "wave": 3,
+      "text": "Bro thinks DOGE and BTC are gonna carry him, cute. Wave 4, let's see that bag hold up."
+    },
+    {
+      "wave": 4,
+      "text": "Bold of you to think ETH can tank this wave, let's see if it holds up."
+    }
+  ],
+  "emotes": [],
+  "txs": [
+    {
+      "label": "createMatch",
+      "hash": "0x6bda14bc98ebf2def6087da5c98e94b3dd7a17d66ff3d88aa214510a8d8c2766",
+      "gas": 582150,
+      "at": 1797267711869
+    },
+    {
+      "label": "AI deck (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0x12e6d63f03f7121d8057c893a6eb7216db7d40c4d128f7943748455594e61931",
+      "gas": 6255860,
+      "at": 1797267736722
+    },
+    {
+      "label": "Tester's deck (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0xabd996892c6710c5f89648687ea18d424f5f6e35c07a6b5aa4d39382fa169b4d",
+      "gas": 6184263,
+      "at": 1797267746131
+    },
+    {
+      "label": "Tester opted the coach in (ACL grant)",
+      "hash": "0x903d6c1bef97a536a33abe2c241b575f68e34a9535ff756feb97539b0a39304e",
+      "gas": 882186,
+      "at": 1797267760833
+    },
+    {
+      "label": "wave 1: AI seal (encrypted)",
+      "hash": "0x1ee368610fa0f449636c4af1c4397cd7ae86ad89e2bd636f43f8c17b6df78a2e",
+      "gas": 841314,
+      "at": 1797267770022
+    },
+    {
+      "label": "wave 1: Tester's seal (encrypted) + FHE resolve",
+      "hash": "0xec15e0e86965b9a53dbdce5a825e66ca922c642329f02fb78a6e7fe33642f048",
+      "gas": 8871811,
+      "at": 1797267783127
+    },
+    {
+      "label": "wave 1: reveal (KMS proof)",
+      "hash": "0x273492df6735c8b58fbea42fa9180ddf6cf9262287025845e27ccfae0a783066",
+      "gas": 671440,
+      "at": 1797267794297
+    },
+    {
+      "label": "wave 2: AI seal (encrypted)",
+      "hash": "0x6c725b76fcbba54a5a79a87d383c42984779b54780107b23b7e3c72cc4e9eed2",
+      "gas": 645474,
+      "at": 1797267821351
+    },
+    {
+      "label": "wave 2: Tester's seal (encrypted) + FHE resolve",
+      "hash": "0x1e9a0e569116c7078d8abc2c99d416514ece932219743d3c68354e4e03f35907",
+      "gas": 7892575,
+      "at": 1797267831336
+    },
+    {
+      "label": "wave 2: reveal (KMS proof)",
+      "hash": "0xd16cb92f350478e3b2f6c6392995c01bdabcc596bab9f165c99f0ac571f9014e",
+      "gas": 671452,
+      "at": 1797267842584
+    },
+    {
+      "label": "wave 3: AI seal (encrypted)",
+      "hash": "0x1bd3675825dc2b7b2592b7f59358c97a82f467911f8c1fe28694d6e04124898d",
+      "gas": 645498,
+      "at": 1797267866075
+    },
+    {
+      "label": "wave 3: Tester's seal (encrypted) + FHE resolve",
+      "hash": "0xc0ce2e7dfaaf5d4d3807848c5bf9fb9c1263e550a6dec0cca620217fcbe61cde",
+      "gas": 7892623,
+      "at": 1797267880514
+    },
+    {
+      "label": "wave 3: reveal (KMS proof)",
+      "hash": "0x8b4e62784b83c4c912b1ea918640afa0d763e1d09a1776b78a2f96096838ca4f",
+      "gas": 671464,
+      "at": 1797267891589
+    },
+    {
+      "label": "wave 4: AI seal (encrypted)",
+      "hash": "0x55f489c8acab85fa9b77547827e3c0ffd3566575ddb30af6714239db00605508",
+      "gas": 645474,
+      "at": 1797267914965
+    },
+    {
+      "label": "wave 4: Tester's seal (encrypted) + FHE resolve",
+      "hash": "0x52fc5a3b14f60567d5e235a592d92d9fb511dd10202b3bb75b965c5136ea6c3c",
+      "gas": 7892635,
+      "at": 1797267928913
+    },
+    {
+      "label": "wave 4: reveal (KMS proof)",
+      "hash": "0x037d381d944acdb22c590c4209501b96d32221eb5557d1e0bb33de2484e25f7b",
+      "gas": 657138,
+      "at": 1797267950612
+    },
+    {
+      "label": "crowns level: sudden death",
+      "hash": "0xb4d1264e62fcd942b28af643651e3d759995da8f0c21e7b38c2c4a44ba724f71",
+      "gas": 44692,
+      "at": 1797267964460
+    },
+    {
+      "label": "wave 5: AI seal (encrypted)",
+      "hash": "0x5e25827ef1e4c48708456a6e06cc5b7f9176fd45ec84e21a74d5705b80b53207",
+      "gas": 645474,
+      "at": 1797267987020
+    },
+    {
+      "label": "wave 5: Tester's seal (encrypted) + FHE resolve",
+      "hash": "0xe57547489e7d1243fbe7496d70896aaaa6625fad52c70fbb0b62fa4d5cc725a1",
+      "gas": 7892635,
+      "at": 1797267997463
+    },
+    {
+      "label": "wave 5: reveal (KMS proof)",
+      "hash": "0x24d7e6d732bdbae00574ef1b00dbb2797f270fe3f873e34dc72c5ae9da4de2b4",
+      "gas": 657126,
+      "at": 1797268013312
+    },
+    {
+      "label": "settle (+ FHE-random Gems to the winner)",
+      "hash": "0xbfe0165e9fca340f98f2c14415bce308bf6986418ba786d040fc1b7b241c03fb",
+      "gas": 2053686,
+      "at": 1797268022713
+    },
+    {
+      "label": "Tester's chest (FHE random, KMS proof)",
+      "hash": "0xba107097540125dbf1bf26328014f9618c1c6fcf80c28a66db25cb9d3463590b",
+      "gas": 525950,
+      "at": 1797268046720
+    }
+  ],
+  "createdAt": 1797267701946,
+  "matchId": "5",
+  "result": {
+    "winner": 0,
+    "crowns": [
+      0,
+      0
+    ],
+    "finalHash": "0x000000000000000000000000000000000000000000000000000000009d62bda0"
+  },
+  "chest": {
+    "card": 5,
+    "rarity": 2
+  },
+  "contract": "0x5aED373b7dac38Ffb780151472Bebc5d603E33Ae",
+  "chainId": 11155111,
+  "aiDeck": [
+    8,
+    14,
+    7,
+    23,
+    6,
+    25,
+    27,
+    4
+  ],
+  "aiDecisions": [
+    {
+      "wave": 0,
+      "hand": [
+        23,
+        8,
+        25,
+        27
+      ],
+      "next": 4,
+      "plan": "lead left"
+    },
+    {
+      "wave": 1,
+      "hand": [
+        23,
+        4,
+        25,
+        27
+      ],
+      "next": 6,
+      "plan": "defend left, back up left"
+    },
+    {
+      "wave": 2,
+      "hand": [
+        14,
+        6,
+        25,
+        27
+      ],
+      "next": 7,
+      "plan": "lead left, support left"
+    },
+    {
+      "wave": 3,
+      "hand": [
+        8,
+        7,
+        25,
+        27
+      ],
+      "next": 4,
+      "plan": "lead left, support left"
+    },
+    {
+      "wave": 4,
+      "hand": [
+        4,
+        7,
+        25,
+        23
+      ],
+      "next": 6,
+      "plan": "back up left, support left"
+    }
+  ],
+  "coach": [
+    {
+      "seat": 0,
+      "wave": 0,
+      "source": "haiku"
+    },
+    {
+      "seat": 0,
+      "wave": 1,
+      "source": "haiku"
+    },
+    {
+      "seat": 0,
+      "wave": 2,
+      "source": "haiku"
+    },
+    {
+      "seat": 0,
+      "wave": 3,
+      "source": "haiku"
+    },
+    {
+      "seat": 0,
+      "wave": 4,
+      "source": "haiku"
+    }
+  ],
+  "savedAt": "2026-12-14T17:07:26.866Z"
+}

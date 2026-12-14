@@ -43,7 +43,9 @@ export type MyMatch = { id: string; matchId?: string; mode?: "ai" | "friend"; fo
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${API}${path}`, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
+    // Only bodies need a content type; a plain GET then skips the CORS preflight (half the requests while polling).
+    const headers = init?.body ? { "content-type": "application/json", ...(init?.headers ?? {}) } : init?.headers;
+    res = await fetch(`${API}${path}`, { ...init, headers });
   } catch {
     throw new Error("Can't reach the Mempire relay. Check your connection and try again.");
   }

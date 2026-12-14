@@ -123,3 +123,17 @@ a console error. Proof: [docs/proof/browser/match-4.json](docs/proof/browser/mat
 
 Bugs found and fixed from this run: invite links (6-letter codes) opened the home page instead of the lobby; a win at
 level crowns didn't say why (the result now says it went to tower health).
+
+### Match 5: the AI coach through the UI (hosted app)
+
+A fresh browser key started an AI battle and tapped "Coach off" in wave 1. The browser signed the `Coach` consent with
+its own key and the relay posted `setCoach` ([`0x903d6c1b…`](https://sepolia.etherscan.io/tx/0x903d6c1bef97a536a33abe2c241b575f68e34a9535ff756feb97539b0a39304e)), which adds the
+coach key to that seat's hand ACL. From then on a Claude Haiku tip appeared above the hand in every wave (5 of 5,
+including sudden death), and tapping USE loaded the suggested drops, which the player sealed. 22 transactions,
+63,722,920 gas; winner seat 0, crowns 0–0. The proof file records only that each tip
+was given (5 entries, no hand, no tip text). Proof: [docs/proof/browser/match-5.json](docs/proof/browser/match-5.json).
+
+Fixed from this run: a wave-1 taunt named "PEPE", which happened to be in the player's hand. The taunt model only gets the
+public board and the card name came from examples in its prompt, but it read like a leak. The examples are gone and the
+relay now drops any taunt that names a card that hasn't been revealed (relay test 3). Coach tips also stopped saying
+"slot 3", which players can't see.
