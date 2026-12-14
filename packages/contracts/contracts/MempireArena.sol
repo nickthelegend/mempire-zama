@@ -1,0 +1,462 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.27;
+
+import {FHE, ebool, euint8, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
+import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
+import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
+import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+
+/// @title MempireArena: Sealed Waves
+/// @notice Clash-style battles on an encrypted deck, on the Zama Protocol. Each seat submits a secret 8-card deck
+///         (encrypted roster ids). The contract shuffles it under FHE (Fisher-Yates with encrypted random indices) and
+///         deals a 4-card hand plus a 4-card queue. Only the seat's own key can decrypt its hand and its next card: not
+///         the opponent, not the relayer.
+///         Each wave both seats seal up to two plays (encrypted `slot | spot << 3`). The contract resolves them under FHE:
+///         the card is selected out of the encrypted hand (a card you don't hold can never come out, an empty slot plays
+///         nothing), the played card cycles to the back of the queue and the queue front refills its slot. Only each
+///         play's card and spot become publicly decryptable; the slot, the rest of the hand and the deck order never do.
+///         The battle is Mempire's deterministic engine replayed from the revealed waves; the relayer settles the result
+///         and anyone can replay it from the events. A winner opens a chest drawn with FHE randomness.
+contract MempireArena is ZamaEthereumConfig, EIP712 {
+    // ------------------------------------------------------------------ constants
+
+    uint8 public constant DECK_SIZE = 8;
+    uint8 public constant HAND_SIZE = 4;
+    uint8 public constant ROSTER_SIZE = 32;
+    uint8 public constant NONE = 255;
+    /// @dev A play byte with slot 4 (no card) and spot 0: what a seat that didn't seal in time plays.
+    uint8 public constant NO_PLAY = 4;
+    uint8 public constant WAVES = 4;
+    uint8 public constant SUDDEN_DEATH_WAVES = 5;
+    /// @dev After this long, anyone may close the wave: a seat that didn't seal plays nothing.
+    uint64 public constant WAVE_WINDOW = 3 minutes;
+
+    enum Phase {
+        None,
+        Deck, // waiting for both encrypted decks
+        Sealing, // the current wave is open for sealed plays
+        Revealing, // both seats sealed (or the wave closed): card + spot of each play are publicly decryptable
+        Settling, // the last wave is revealed: the relayer settles (or opens sudden death)
+        Chest, // the winner's chest is rolled and publicly decryptable
+        Over
+    }
+
+    bytes32 internal constant DECK_TYPEHASH =
+        keccak256("Deck(uint256 matchId,uint8 seat,bytes32 cardsHash,uint64 deadline)");
+    bytes32 internal constant SEAL_TYPEHASH =
+        keccak256("Seal(uint256 matchId,uint8 wave,uint8 seat,bytes32 playA,bytes32 playB,uint64 deadline)");
+
+    // ------------------------------------------------------------------ storage
+
+    struct Match {
+        address[2] seats;
+        Phase phase;
+        uint8 wave; // current wave, 0-based
+        uint8 waves; // 4, or 5 after sudden death
+        uint32 seed; // public seed of the deterministic battle engine
+        bool[2] dealt;
+        bool[2] sealedBy;
+        uint64 createdAt;
+        uint64 waveAt; // when the current wave opened
+        uint8 winner; // 0, 1, 2 = draw; NONE until settled
+        uint8 crowns0;
+        uint8 crowns1;
+        bytes32 finalHash;
+        uint8 chestCard; // NONE until opened
+        uint8 chestRarity;
+    }
+
+    struct Hidden {
+        euint8[4] hand;
+        euint8[4] queue; // queue[0] is the next card
+        euint8 playA;
+        euint8 playB;
+    }
+
+    struct Revealed {
+        uint8[4] cards; // [s0 A, s0 B, s1 A, s1 B]
+        uint8[4] spots;
+    }
+
+    struct Stats {
+        uint32 games;
+        uint32 wins;
+    }
+
+    address public immutable relayer;
+    uint256 public matchCount;
+    mapping(uint256 => Match) internal _matches;
+    mapping(uint256 => Hidden[2]) internal _hidden;
+    mapping(uint256 => euint8[8]) internal _pending; // [s0 cardA, s0 spotA, s0 cardB, s0 spotB, s1 ...]
+    mapping(uint256 => mapping(uint8 => Revealed)) internal _waves;
+    mapping(uint256 => euint8[2]) internal _chest; // [card, roll]
+    mapping(address => Stats) internal _stats;
+    mapping(address => uint16[32]) internal _owned;
+
+    // ------------------------------------------------------------------ events
+
+    event MatchCreated(uint256 indexed matchId, address seat0, address seat1, uint32 seed);
+    event DeckSubmitted(uint256 indexed matchId, uint8 seat, bytes32 cardsHash);
+    event Dealt(uint256 indexed matchId, uint8 seat);
+    event WaveOpened(uint256 indexed matchId, uint8 wave);
+    event Sealed(uint256 indexed matchId, uint8 wave, uint8 seat, bytes32 playA, bytes32 playB);
+    event WaveResolved(uint256 indexed matchId, uint8 wave, bool timedOut);
+    event WaveRevealed(uint256 indexed matchId, uint8 wave, uint8[4] cards, uint8[4] spots);
+    event SuddenDeath(uint256 indexed matchId);
+    event Settled(uint256 indexed matchId, uint8 winner, uint8 crowns0, uint8 crowns1, bytes32 finalHash);
+    event ChestRolled(uint256 indexed matchId, address winner);
+    event ChestOpened(uint256 indexed matchId, address winner, uint8 card, uint8 rarity);
+
+    error NotRelayer();
+    error BadSeats();
+    error BadSeat();
+    error BadPhase();
+    error BadWave();
+    error BadResult();
+    error BadSig();
+    error Expired();
+    error AlreadyDealt();
+    error AlreadySealed();
+    error TooEarly();
+
+    modifier onlyRelayer() {
+        if (msg.sender != relayer) revert NotRelayer();
+        _;
+    }
+
+    constructor(address relayer_) EIP712("Mempire", "1") {
+        require(relayer_ != address(0), "relayer");
+        relayer = relayer_;
+    }
+
+    // ------------------------------------------------------------------ match + decks
+
+    /// @notice Open a match between two addresses (seat 0, seat 1). The engine seed is public: it only drives the
+    ///         deterministic battle, never the deal (that uses FHE randomness).
+    function createMatch(address seat0, address seat1) external onlyRelayer returns (uint256 id) {
+        if (seat0 == address(0) || seat1 == address(0) || seat0 == seat1) revert BadSeats();
+        id = ++matchCount;
+        Match storage m = _matches[id];
+        m.seats[0] = seat0;
+        m.seats[1] = seat1;
+        m.phase = Phase.Deck;
+        m.waves = WAVES;
+        m.seed = uint32(uint256(keccak256(abi.encode(id, block.prevrandao))));
+        m.createdAt = uint64(block.timestamp);
+        m.winner = NONE;
+        m.chestCard = NONE;
+        emit MatchCreated(id, seat0, seat1, m.seed);
+    }
+
+    /// @notice Submit a seat's encrypted 8-card deck, signed by the seat (EIP-712 `Deck`). The input proof is bound to
+    ///         the caller (the relayer), the signature binds the handles to the seat. The deck is shuffled and dealt here.
+    function submitDeck(
+        uint256 id,
+        uint8 seat,
+        externalEuint8[8] calldata cards,
+        bytes calldata proof,
+        uint64 deadline,
+        bytes calldata sig
+    ) external {
+        Match storage m = _matches[id];
+        if (m.phase != Phase.Deck) revert BadPhase();
+        if (seat > 1) revert BadSeat();
+        if (m.dealt[seat]) revert AlreadyDealt();
+        bytes32 cardsHash = keccak256(abi.encodePacked(cards));
+        _checkSig(m.seats[seat], keccak256(abi.encode(DECK_TYPEHASH, id, seat, cardsHash, deadline)), deadline, sig);
+
+        euint8[8] memory d;
+        euint8 zero = FHE.asEuint8(0);
+        for (uint8 i = 0; i < DECK_SIZE; i++) {
+            euint8 c = FHE.fromExternal(cards[i], proof);
+            // An id outside the roster becomes card 0, so every dealt card is a real card.
+            d[i] = FHE.select(FHE.lt(c, ROSTER_SIZE), c, zero);
+        }
+        _shuffle(d);
+
+        Hidden storage h = _hidden[id][seat];
+        address owner = m.seats[seat];
+        for (uint8 k = 0; k < HAND_SIZE; k++) {
+            h.hand[k] = d[k];
+            h.queue[k] = d[k + HAND_SIZE];
+            FHE.allowThis(d[k]);
+            FHE.allowThis(d[k + HAND_SIZE]);
+            FHE.allow(d[k], owner);
+        }
+        FHE.allow(h.queue[0], owner);
+        m.dealt[seat] = true;
+        emit DeckSubmitted(id, seat, cardsHash);
+        emit Dealt(id, seat);
+        if (m.dealt[0] && m.dealt[1]) _openWave(m, id);
+    }
+
+    /// @dev Uniform Fisher-Yates under FHE: for i = 7..1 draw an encrypted j in [0, i] and swap d[i] with d[j] using
+    ///      encrypted selects. j is exact for i+1 in {2, 4, 8} and a 256-wide draw mod (i+1) otherwise (bias < 1/85).
+    function _shuffle(euint8[8] memory d) internal {
+        for (uint8 i = DECK_SIZE - 1; i > 0; i--) {
+            uint8 n = i + 1;
+            euint8 j = (n & (n - 1)) == 0 ? FHE.randEuint8(n) : FHE.rem(FHE.randEuint8(), n);
+            euint8 top = d[i];
+            euint8 newTop = top;
+            for (uint8 k = 0; k < i; k++) {
+                ebool hit = FHE.eq(j, k);
+                newTop = FHE.select(hit, d[k], newTop);
+                d[k] = FHE.select(hit, top, d[k]);
+            }
+            d[i] = newTop;
+        }
+    }
+
+    // ------------------------------------------------------------------ waves
+
+    /// @notice Seal a seat's two plays for the current wave, signed by the seat (EIP-712 `Seal`). A play byte is
+    ///         `slot | spot << 3`: slot 0-3 plays that hand slot, 4-7 plays nothing; spot 0-7 is where it lands.
+    ///         When both seats have sealed, the wave is resolved in this transaction.
+    function seal(
+        uint256 id,
+        uint8 wave,
+        uint8 seat,
+        externalEuint8 playA,
+        externalEuint8 playB,
+        bytes calldata proof,
+        uint64 deadline,
+        bytes calldata sig
+    ) external {
+        Match storage m = _matches[id];
+        if (m.phase != Phase.Sealing) revert BadPhase();
+        if (wave != m.wave) revert BadWave();
+        if (seat > 1) revert BadSeat();
+        if (m.sealedBy[seat]) revert AlreadySealed();
+        bytes32 a = externalEuint8.unwrap(playA);
+        bytes32 b = externalEuint8.unwrap(playB);
+        _checkSig(m.seats[seat], keccak256(abi.encode(SEAL_TYPEHASH, id, wave, seat, a, b, deadline)), deadline, sig);
+        Hidden storage h = _hidden[id][seat];
+        h.playA = FHE.fromExternal(playA, proof);
+        h.playB = FHE.fromExternal(playB, proof);
+        FHE.allowThis(h.playA);
+        FHE.allowThis(h.playB);
+        m.sealedBy[seat] = true;
+        emit Sealed(id, wave, seat, a, b);
+        if (m.sealedBy[0] && m.sealedBy[1]) _resolve(m, id, false);
+    }
+
+    /// @notice After WAVE_WINDOW, anyone may close the wave; a seat that didn't seal plays nothing.
+    function closeWave(uint256 id) external {
+        Match storage m = _matches[id];
+        if (m.phase != Phase.Sealing) revert BadPhase();
+        if (block.timestamp < m.waveAt + WAVE_WINDOW) revert TooEarly();
+        for (uint8 s = 0; s < 2; s++) {
+            if (!m.sealedBy[s]) {
+                Hidden storage h = _hidden[id][s];
+                h.playA = FHE.asEuint8(NO_PLAY);
+                h.playB = FHE.asEuint8(NO_PLAY);
+                FHE.allowThis(h.playA);
+                FHE.allowThis(h.playB);
+            }
+        }
+        _resolve(m, id, true);
+    }
+
+    function _resolve(Match storage m, uint256 id, bool timedOut) internal {
+        euint8[8] storage p = _pending[id];
+        for (uint8 s = 0; s < 2; s++) {
+            Hidden storage h = _hidden[id][s];
+            euint8[4] memory hand = h.hand;
+            euint8[4] memory queue = h.queue;
+            (euint8 cardA, euint8 spotA) = _play(hand, queue, h.playA);
+            (euint8 cardB, euint8 spotB) = _play(hand, queue, h.playB);
+            address owner = m.seats[s];
+            for (uint8 k = 0; k < HAND_SIZE; k++) {
+                h.hand[k] = hand[k];
+                h.queue[k] = queue[k];
+                FHE.allowThis(hand[k]);
+                FHE.allowThis(queue[k]);
+                FHE.allow(hand[k], owner);
+            }
+            FHE.allow(queue[0], owner);
+            p[s * 4] = cardA;
+            p[s * 4 + 1] = spotA;
+            p[s * 4 + 2] = cardB;
+            p[s * 4 + 3] = spotB;
+        }
+        for (uint8 i = 0; i < 8; i++) {
+            FHE.allowThis(p[i]);
+            FHE.makePubliclyDecryptable(p[i]);
+        }
+        m.phase = Phase.Revealing;
+        emit WaveResolved(id, m.wave, timedOut);
+    }
+
+    /// @dev One play under FHE. card = hand[slot] (NONE when slot >= 4); then the Clash Royale cycle: the played slot
+    ///      takes the queue front, the queue shifts, and the played card goes to the back. All encrypted selects, so a
+    ///      card the seat doesn't hold can never come out.
+    function _play(euint8[4] memory hand, euint8[4] memory queue, euint8 play) internal returns (euint8 card, euint8 spot) {
+        euint8 slot = FHE.and(play, uint8(7));
+        spot = FHE.and(FHE.shr(play, uint8(3)), uint8(7));
+        ebool played = FHE.lt(slot, HAND_SIZE);
+        card = FHE.asEuint8(NONE);
+        euint8 next = queue[0];
+        for (uint8 k = 0; k < HAND_SIZE; k++) {
+            ebool hit = FHE.eq(slot, k);
+            card = FHE.select(hit, hand[k], card);
+            hand[k] = FHE.select(hit, next, hand[k]);
+        }
+        queue[0] = FHE.select(played, queue[1], queue[0]);
+        queue[1] = FHE.select(played, queue[2], queue[1]);
+        queue[2] = FHE.select(played, queue[3], queue[2]);
+        queue[3] = FHE.select(played, card, queue[3]);
+    }
+
+    /// @notice Publish the wave's 8 revealed values with the KMS proof (anyone can call; the proof is what counts):
+    ///         [s0 cardA, s0 spotA, s0 cardB, s0 spotB, s1 cardA, s1 spotA, s1 cardB, s1 spotB]. Opens the next wave.
+    function publishWave(uint256 id, uint8 wave, bytes calldata cleartexts, bytes calldata decryptionProof) external {
+        Match storage m = _matches[id];
+        if (m.phase != Phase.Revealing) revert BadPhase();
+        if (wave != m.wave) revert BadWave();
+        euint8[8] storage p = _pending[id];
+        bytes32[] memory hs = new bytes32[](8);
+        for (uint8 i = 0; i < 8; i++) hs[i] = FHE.toBytes32(p[i]);
+        FHE.checkSignatures(hs, cleartexts, decryptionProof);
+        Revealed storage r = _waves[id][wave];
+        for (uint8 i = 0; i < 4; i++) {
+            r.cards[i] = uint8(_word(cleartexts, i * 2));
+            r.spots[i] = uint8(_word(cleartexts, i * 2 + 1));
+        }
+        emit WaveRevealed(id, wave, r.cards, r.spots);
+        m.wave = wave + 1;
+        if (m.wave < m.waves) {
+            _openWave(m, id);
+        } else {
+            m.phase = Phase.Settling;
+        }
+    }
+
+    function _openWave(Match storage m, uint256 id) internal {
+        m.phase = Phase.Sealing;
+        m.sealedBy[0] = false;
+        m.sealedBy[1] = false;
+        m.waveAt = uint64(block.timestamp);
+        emit WaveOpened(id, m.wave);
+    }
+
+    // ------------------------------------------------------------------ result
+
+    /// @notice Crowns are level after wave 4: play a fifth, sudden-death wave.
+    function extendSuddenDeath(uint256 id) external onlyRelayer {
+        Match storage m = _matches[id];
+        if (m.phase != Phase.Settling || m.waves != WAVES) revert BadPhase();
+        m.waves = SUDDEN_DEATH_WAVES;
+        emit SuddenDeath(id);
+        _openWave(m, id);
+    }
+
+    /// @notice Settle the battle the relayer replayed from the revealed waves (winner 0/1, 2 = draw). Allowed after the
+    ///         last wave, or early while sealing if a king already fell. Anyone can check it by replaying the events.
+    ///         A winning seat gets a chest: a card id and a rarity roll drawn with FHE randomness.
+    function settle(uint256 id, uint8 winner, uint8 crowns0, uint8 crowns1, bytes32 finalHash) external onlyRelayer {
+        Match storage m = _matches[id];
+        if (m.phase != Phase.Settling && m.phase != Phase.Sealing) revert BadPhase();
+        if (winner > 2 || crowns0 > 3 || crowns1 > 3) revert BadResult();
+        m.winner = winner;
+        m.crowns0 = crowns0;
+        m.crowns1 = crowns1;
+        m.finalHash = finalHash;
+        _stats[m.seats[0]].games++;
+        _stats[m.seats[1]].games++;
+        emit Settled(id, winner, crowns0, crowns1, finalHash);
+        if (winner < 2) {
+            _stats[m.seats[winner]].wins++;
+            euint8 card = FHE.randEuint8(ROSTER_SIZE);
+            euint8 roll = FHE.randEuint8(64);
+            FHE.allowThis(card);
+            FHE.allowThis(roll);
+            FHE.makePubliclyDecryptable(card);
+            FHE.makePubliclyDecryptable(roll);
+            _chest[id][0] = card;
+            _chest[id][1] = roll;
+            m.phase = Phase.Chest;
+            emit ChestRolled(id, m.seats[winner]);
+        } else {
+            m.phase = Phase.Over;
+        }
+    }
+
+    /// @notice Open the chest with the KMS proof: [card, roll]. Rarity: roll < 2 legendary (3), < 8 epic (2),
+    ///         < 24 rare (1), else common (0). The card is added to the winner's collection.
+    function publishChest(uint256 id, bytes calldata cleartexts, bytes calldata proof) external {
+        Match storage m = _matches[id];
+        if (m.phase != Phase.Chest) revert BadPhase();
+        bytes32[] memory hs = new bytes32[](2);
+        hs[0] = FHE.toBytes32(_chest[id][0]);
+        hs[1] = FHE.toBytes32(_chest[id][1]);
+        FHE.checkSignatures(hs, cleartexts, proof);
+        uint8 card = uint8(_word(cleartexts, 0));
+        uint256 roll = _word(cleartexts, 1);
+        uint8 rarity = roll < 2 ? 3 : roll < 8 ? 2 : roll < 24 ? 1 : 0;
+        address w = m.seats[m.winner];
+        _owned[w][card]++;
+        m.chestCard = card;
+        m.chestRarity = rarity;
+        m.phase = Phase.Over;
+        emit ChestOpened(id, w, card, rarity);
+    }
+
+    // ------------------------------------------------------------------ views
+
+    function getMatch(uint256 id) external view returns (Match memory) {
+        return _matches[id];
+    }
+
+    /// @notice A seat's encrypted hand and next card. Only that seat's key can decrypt them (FHE ACL).
+    function handOf(uint256 id, uint8 seat) external view returns (bytes32[4] memory hand, bytes32 next) {
+        Hidden storage h = _hidden[id][seat];
+        for (uint8 k = 0; k < HAND_SIZE; k++) hand[k] = FHE.toBytes32(h.hand[k]);
+        next = FHE.toBytes32(h.queue[0]);
+    }
+
+    /// @notice A seat's encrypted queue handles (queue[0] is the next card). Handles only: the seat can decrypt
+    ///         queue[0]; queue[1..3] are readable by nobody, so the order of the rest of the deck stays hidden.
+    function queueOf(uint256 id, uint8 seat) external view returns (bytes32[4] memory queue) {
+        Hidden storage h = _hidden[id][seat];
+        for (uint8 k = 0; k < HAND_SIZE; k++) queue[k] = FHE.toBytes32(h.queue[k]);
+    }
+
+    function waveOf(uint256 id, uint8 wave) external view returns (uint8[4] memory cards, uint8[4] memory spots) {
+        Revealed storage r = _waves[id][wave];
+        return (r.cards, r.spots);
+    }
+
+    /// @notice The 8 handles of the resolved wave, in publishWave's order, for KMS public decryption.
+    function pendingHandles(uint256 id) external view returns (bytes32[8] memory hs) {
+        for (uint8 i = 0; i < 8; i++) hs[i] = FHE.toBytes32(_pending[id][i]);
+    }
+
+    function chestHandles(uint256 id) external view returns (bytes32 card, bytes32 roll) {
+        return (FHE.toBytes32(_chest[id][0]), FHE.toBytes32(_chest[id][1]));
+    }
+
+    function statsOf(address a) external view returns (uint32 games, uint32 wins) {
+        Stats storage s = _stats[a];
+        return (s.games, s.wins);
+    }
+
+    function ownedOf(address a) external view returns (uint16[32] memory) {
+        return _owned[a];
+    }
+
+    function domainSeparator() external view returns (bytes32) {
+        return _domainSeparatorV4();
+    }
+
+    // ------------------------------------------------------------------ internals
+
+    function _checkSig(address signer, bytes32 structHash, uint64 deadline, bytes calldata sig) internal view {
+        if (block.timestamp > deadline) revert Expired();
+        if (ECDSA.recover(_hashTypedDataV4(structHash), sig) != signer) revert BadSig();
+    }
+
+    function _word(bytes calldata data, uint256 i) internal pure returns (uint256 v) {
+        uint256 off = i * 32;
+        v = uint256(bytes32(data[off:off + 32]));
+    }
+}
