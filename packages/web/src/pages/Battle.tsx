@@ -476,7 +476,7 @@ export function Battle({ id }: { id: string }) {
         <button className="round" onClick={() => go("/")} aria-label="Leave the arena">✕</button>
         <div className="wavepill">
           <b>{match.suddenDeath && match.wave >= TOTAL_WAVES ? "SUDDEN DEATH" : `WAVE ${waveNo > TOTAL_WAVES ? TOTAL_WAVES : waveNo}/${TOTAL_WAVES}`}</b>
-          <span>{phaseLabel}{match.phase === "sealing" && match.deadline && !view.playing ? ` · ${Math.max(0, Math.ceil((match.deadline - now) / 1000))}s` : ""}</span>
+          <span>{phaseLabel}{match.phase === "sealing" && match.deadline && !view.playing && !(match.sealed?.[0] && match.sealed?.[1]) ? ` · ${Math.max(0, Math.ceil((match.deadline - now) / 1000))}s` : ""}</span>
         </div>
         <div className="crownpill" aria-label={`Crowns: you ${view.crowns[mySeat]}, them ${view.crowns[1 - mySeat]}`}>
           <b className="blue">{view.crowns[mySeat]}</b>
@@ -508,7 +508,7 @@ export function Battle({ id }: { id: string }) {
           <img key={b.key} className={`emobubble ${b.seat === mySeat ? "mine" : "theirs"}`} src={`/ui/${b.emote}.webp`} alt={b.emote} />
         ))}
       {tut && canPick ? (
-          <div className="coachmark" role="note">
+          <div className={`coachmark ${sel !== null && hand && ROSTER[hand.cards[sel]].archetype === SPELL ? "low" : ""}`} role="note">
             <img src="/ui/wave.webp" alt="" />
             <p>
               {sel !== null

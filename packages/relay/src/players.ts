@@ -9,7 +9,7 @@ import { gemsAbi } from "../../contracts/abi/MempireGems.ts";
 import { contract, publicClient, relayer } from "./chain.ts";
 import { DEPLOY_BLOCK, GEMS } from "./config.ts";
 
-export const SKIN_NAMES = ["neon", "golden", "frozen"] as const;
+export const SKIN_NAMES = ["Classic Daylight", "Golden Hour", "Frozen Ledger"] as const; // ids 1..3; the free default arena (Neon Night) is not sold
 export const SKIN_PRICES = [60, 90, 120] as const;
 const today = () => Math.floor(Date.now() / 86_400_000);
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -67,7 +67,7 @@ export function createPlayers(names: Map<string, string>) {
     /** Skin purchase, signed by the player: BuySkin(address player, uint8 skin, uint64 deadline). */
     async buy(player: Address, skin: number, deadline: bigint, sig: Hex) {
       requireGems();
-      if (![1, 2, 3].includes(skin)) throw new Error("skin must be 1 (neon), 2 (golden) or 3 (frozen)");
+      if (![1, 2, 3].includes(skin)) throw new Error("skin must be 1 (Classic Daylight), 2 (Golden Hour) or 3 (Frozen Ledger)");
       const w = await rel.write("buySkin", [player, skin, deadline, sig]);
       return { tx: { label: `buy ${SKIN_NAMES[skin - 1]} skin (encrypted balance check)`, hash: w.hash, gas: Number(w.gas) }, skin, ...(await stats(player)) };
     },

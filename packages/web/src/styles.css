@@ -170,7 +170,7 @@ h2.h { font-family: var(--display); font-weight: 400; font-size: 24px; margin: 1
 .filters button { flex: none; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--raised); border: 1.5px solid rgba(247,215,116,0.18); font-weight: 800; font-size: 12px; color: var(--dim); }
 .filters button.on { background: var(--purple-d); color: #fff; border-color: #c7a8ff; }
 .avgcost { display: flex; align-items: center; gap: 6px; }
-.drop { min-width: 26px; height: 26px; padding: 0 5px; font-style: normal; border-radius: 13px; border: 1.5px solid rgba(0,0,0,0.5); background: radial-gradient(circle at 35% 30%, #e7b8ff, #b04bff 55%, #6a1fb0); display: grid; place-items: center; font-family: var(--display); font-size: 12px; }
+.drop { min-width: 26px; height: 26px; padding: 0 5px; font-style: normal; border-radius: 13px; border: 1.5px solid rgba(0,0,0,0.5); background: radial-gradient(circle at 35% 30%, #e7b8ff, #b04bff 55%, #6a1fb0); display: grid; place-items: center; font-family: var(--display); font-size: 12px; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,0.6); }
 
 /* modal sheet */
 .scrim { position: fixed; inset: 0; z-index: 80; background: var(--scrim); display: grid; place-items: center; padding: 16px; animation: fade 0.25s ease both; }
@@ -325,7 +325,7 @@ h2.h { font-family: var(--display); font-weight: 400; font-size: 24px; margin: 1
 .cs-stats b { font-family: var(--display); font-weight: 400; font-size: 17px; }
 .pickwrap { position: relative; }
 .infobtn { position: absolute; right: 2px; bottom: 30px; z-index: 3; width: 28px; height: 28px; border-radius: 50%; background: rgba(9,22,48,0.9); border: 1.5px solid rgba(157,178,255,0.6); font-family: Georgia, serif; font-style: italic; font-weight: 700; font-size: 14px; }
-.coachmark { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 7; display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 16px; background: #fff; color: #1b1240; font-size: 13px; font-weight: 800; line-height: 1.35; box-shadow: 0 10px 28px rgba(0,0,0,0.45); animation: pop 0.4s var(--spring) both; }
+.coachmark { position: absolute; left: 10px; right: 10px; top: 8px; z-index: 7; display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 16px; background: #fff; color: #1b1240; font-size: 13px; font-weight: 800; line-height: 1.35; box-shadow: 0 10px 28px rgba(0,0,0,0.45); animation: pop 0.4s var(--spring) both; }
 .coachmark img { width: 44px; height: 44px; object-fit: contain; }
 .coachmark p { margin: 0; }
 .coachmark .linkbtn { margin: 0; color: #6a3fe0; }
@@ -407,3 +407,5 @@ h2.h { font-family: var(--display); font-weight: 400; font-size: 24px; margin: 1
 .emobubble.theirs { top: 12px; right: 14px; }
 .emobubble.mine { bottom: 14px; left: 14px; }
 @keyframes emoteIn { 0% { transform: scale(0.2); opacity: 0; } 12% { transform: scale(1.15); opacity: 1; } 20% { transform: scale(1); } 85% { opacity: 1; transform: translateY(-6px); } 100% { opacity: 0; transform: translateY(-16px); } }
+
+.coachmark.low { top: auto; bottom: 10px; }

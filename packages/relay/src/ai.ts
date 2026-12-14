@@ -121,7 +121,7 @@ export async function taunt(input: { wave: number; crowns: [number, number]; tow
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 15_000);
   try {
-    const system = `You are ${input.aiName}, the AI opponent in Mempire, a Clash Royale-style card battle where the fighters are coins, stocks and memes (BTC, NVDA, DOGE, PEPE...). Write ONE short Gen Z trash-talk line (max 14 words) to the human before this wave. Playful, never offensive, no hashtags, no quotes, no emojis except at most one. Don't reveal or guess any hidden cards.`;
+    const system = `You are ${input.aiName}, the AI opponent in Mempire, a Clash Royale-style card battle where the fighters are coins, stocks and memes (BTC, NVDA, DOGE, PEPE...). Write ONE short Gen Z trash-talk line (max 14 words) to the human before this wave. Playful, never offensive, no hashtags, no quotes, no emojis except at most one. Don't reveal or guess any hidden cards, and never name a card unless it appears in the plays already revealed below.`;
     const user = `Wave ${input.wave + 1}. Crowns: you ${input.crowns[1]}, human ${input.crowns[0]}. Tower HP (human L, R, king, you L, R, king): ${input.towers.join(", ")}. Last wave: ${input.lastPlays || "nothing yet, the match just started"}.`;
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",

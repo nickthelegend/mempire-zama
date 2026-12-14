@@ -1,0 +1,95 @@
+# Mempire on Zama: Sealed Waves
+
+**A real-time card battler where nobody can see your hand.** Mempire is a Clash-style lane battle with a 32-card meme
+roster. Here the deck, the shuffle, your hand and every drop are encrypted on Sepolia with the Zama Protocol (FHEVM). Not
+your opponent, not the server, not the developer can read them.
+
+**Play:** the web app (link in [HACKATHON_SUBMISSION_FORM.md](HACKATHON_SUBMISSION_FORM.md)). No wallet and no ETH needed:
+your browser makes a key, signs every move, and a relayer pays the gas. Battle the Emperor AI, or send a friend a link.
+
+## Why it needs FHE
+
+Every card battler has the same leak: a server deals the cards, so the server knows every hand, and whoever acts second can
+counter what they see. Mempire moves the whole hidden-information part of the game on-chain, encrypted:
+
+- **Your deck is encrypted in your browser** (8 × `euint8`, one input proof) and never decrypted.
+- **The contract shuffles it under FHE:** Fisher–Yates with encrypted random indices (`FHE.randEuint8`), swaps done with
+  `FHE.select`. Nobody learns the order.
+- **Your hand (4 cards) and next card are ACL'd to your key only.** You read them through the Zama KMS (user decryption).
+  The game has a 👀 "peek at their hand" button: try it and the KMS answers `NOT_ENTITLED`.
+- **Waves are sealed, not turn-based.** Each wave both players seal up to two drops at once (slot + spot in one encrypted
+  byte). Nobody sees a drop before both have committed, so nobody can counter-play what they saw.
+- **The contract picks the card with `FHE.select` over your hand slots**, refills from the encrypted queue, and only then
+  publishes the card + spot of each drop, with a KMS proof the contract checks (`FHE.checkSignatures`). Unplayed cards stay
+  secret forever.
+- **The battle is deterministic.** Anyone can replay the revealed drops through the open-source sim and get the exact
+  final-state hash the contract settled. The app's Verify page does this straight from the chain.
+
+## Everything else that's confidential
+
+| Feature | Zama piece | Who can read it |
+|---|---|---|
+| Win chest: card + rarity | `FHE.randEuint8(32)` + a rarity roll, then public decryption with a KMS proof | everyone, after it's rolled |
+| **Gems**: the in-game currency | ERC-7984 confidential token (`MempireGems`, `euint64` balances). A win mints 50 + FHE-random 0..31 | you only (the leaderboard shows wins, never balances) |
+| Daily Clock-In streak | signed claim, encrypted mint (10 + 5 per streak day, max +30) | you |
+| Skin shop | `enough = balance ≥ price` on ciphertexts; burns `select(enough, price, 0)`; never reverts | you: a failed buy looks the same as a good one to everyone else |
+| Skins you own | one `ebool` per skin, ORed in on purchase | you |
+| Opt-in AI coach | your EIP-712 consent adds the coach key to your hand's ACL for that match; Claude Haiku explains a play | you and the coach, only after you sign |
+| Duplicate-card decks | checked under FHE; a bad deck is swapped for the starter deck with `select` | nobody learns it happened |
+
+The full map of every Zama technology and where it's used is in [docs/ZAMA-TECH.md](docs/ZAMA-TECH.md).
+
+## Live on Sepolia
+
+| | |
+|---|---|
+| MempireArena v2 | [`0x5aED373b7dac38Ffb780151472Bebc5d603E33Ae`](https://sepolia.etherscan.io/address/0x5aED373b7dac38Ffb780151472Bebc5d603E33Ae) |
+| MempireGems (ERC-7984) | [`0xe60B23Ab11D42114Fb10B23875C72C5476183692`](https://sepolia.etherscan.io/address/0xe60B23Ab11D42114Fb10B23875C72C5476183692) |
+| Relay (battle server) | https://mempire-zama-api.201-18-198-162.sslip.io/api/info |
+| Tests | 15 contract tests (FHEVM mock), 6 sim tests, 2 relay tests, plus full matches on Sepolia: see [TESTING.md](TESTING.md) |
+
+Every match leaves a proof file in [docs/proof/](docs/proof/) with each transaction and the replayed final hash.
+
+## A battle
+
+1. **Seal your deck.** Your 8 cards are encrypted in the browser; the contract shuffles both decks and deals 4 cards each.
+2. **Each wave (4, plus sudden death on a tie):** your hand is decrypted for your key only. Pick up to 2 cards, tap a spot
+   on the field, seal. Elixir limits what you can afford.
+3. **Both sealed → the contract resolves the wave** under FHE and publishes only the played cards, with a KMS proof.
+4. **The arena plays the wave** in 3D from the revealed drops. Towers fall, crowns are counted.
+5. **Settle.** The relay posts the winner, crowns and final-state hash; the winner opens an FHE chest and gets encrypted Gems.
+6. **Verify.** Replay the match from chain data and compare hashes.
+
+## Run it
+
+```bash
+pnpm install
+pnpm --filter @mempire/contracts keys        # writes packages/contracts/.env (relayer, AI seat, coach, e2e keys; prints addresses only)
+pnpm test                                    # contracts on the FHEVM mock + the sim
+pnpm --filter @mempire/contracts deploy:sepolia
+pnpm --filter @mempire/relay start           # :8797, needs the keys above and ANTHROPIC_API_KEY for taunts + coach
+pnpm --filter @mempire/web dev               # http://localhost:5397, proxies /api to :8797
+pnpm --filter @mempire/relay e2e:v2          # AI match with coach, friend match, daily, shop, all on Sepolia
+```
+
+Missing keys fail loudly with `Setup required: <NAME>`. The relayer pays all gas; a full AI match is about 60M gas on Sepolia.
+
+## Layout
+
+```
+packages/contracts   MempireArena.sol (deck, shuffle, waves, chests, daily, shop, coach ACL), MempireGems.sol (ERC-7984)
+packages/sim         deterministic fixed-point battle engine + Sealed Waves format + replay/hash
+packages/relay       HTTP API, AI seat, Haiku coach + taunts, wave loop, proofs (API.md)
+packages/web         React + Vite + three.js app: battle, deck builder, cards, shop, leaderboard, verify, fair play
+docs/                ZAMA-TECH.md, proof/ (per-match transaction logs)
+```
+
+## Credits
+
+Card and UI art come from the original Mempire app (same team). Arena skins: the app gives every player the Neon Night
+arena; Classic Daylight, Golden Hour and Frozen Ledger are skins 1–3 in the shop (the deployed contract's source comment
+still calls skin 1 "neon").
+
+## License
+
+MIT, Copyright (c) 2026 Nivesh Gajengi.

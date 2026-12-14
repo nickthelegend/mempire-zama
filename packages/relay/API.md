@@ -27,7 +27,7 @@ contract that holds it: Gems balance → `gemsContract`; skin flags, hand, next 
 - `GET /api/matches?address=0x…` → `{rows: [{id, matchId, mode, foe, foeAddress, phase, winner, mySeat, at}]}` (this relay's matches, newest first).
 - `GET /api/leaderboard` → `{rows: [{address, name, games, wins}]}`: top 20 by on-chain wins among every address in a `MatchCreated` event.
 - `GET /api/stats/:addr` → `{games, wins, owned: number[32], streak, lastDay /* floor(unix/86400), or -1 */, claimedToday,
-  gemsHandle: Hex | null, gemsContract, skinHandles: (Hex | null)[3] /* neon, golden, frozen */, skinContract, prices: [60, 90, 120]}`.
+  gemsHandle: Hex | null, gemsContract, skinHandles: (Hex | null)[3] /* skins 1..3: Classic Daylight, Golden Hour, Frozen Ledger (the app gives every player the Neon Night arena free; the contract source comment still calls skin 1 "neon") */, skinContract, prices: [60, 90, 120]}`.
 - `POST /api/daily` `{address, day, deadline, sig}`: `day` = today's `floor(unix/86400)`. Sign
   `Daily(address player, uint32 day, uint64 deadline)`. Mints 10 Gems + 5 per extra streak day (max +30). → `{tx, ...stats}`.
 - `POST /api/shop/buy` `{address, skin: 1 | 2 | 3, deadline, sig}`. Sign `BuySkin(address player, uint8 skin, uint64 deadline)`.
