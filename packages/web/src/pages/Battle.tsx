@@ -82,11 +82,15 @@ export function Battle({ id }: { id: string }) {
   useEffect(() => {
     useBattleArena.setState({ perspective: mySeat });
   }, [mySeat]);
+  // Opening a battle that had already ended: jump to the final board and the result (Verify has the full replay).
+  const firstPhase = useRef<string | null>(null);
   useEffect(() => {
     if (!rep || !match) return;
+    if (firstPhase.current === null) firstPhase.current = match.phase;
     rep.setWaves(match.waves);
+    if (firstPhase.current === "over" && rep.state.tick < target) rep.stepTo(target);
     if (useBattleArena.getState().sim !== rep.state) useBattleArena.setState({ sim: rep.state });
-  }, [rep, match]);
+  }, [rep, match, target]);
   useEffect(() => {
     if (!rep) return;
     let raf = 0;
@@ -627,7 +631,7 @@ export function Battle({ id }: { id: string }) {
       ) : null}
       {info2 !== null ? <CardSheet id={info2} onClose={() => setInfo2(null)} /> : null}
       {receipts ? <Receipts match={match} info={info} onClose={() => setReceipts(false)} /> : null}
-      {showResult && match.result ? <Result match={match} mySeat={mySeat} foe={foe?.name ?? "Them"} onReceipts={() => setReceipts(true)} /> : null}
+      {showResult && match.result ? <Result match={match} mySeat={mySeat} spectator={seat < 0} foe={foe?.name ?? "Them"} onReceipts={() => setReceipts(true)} /> : null}
     </div>
   );
 }
@@ -709,25 +713,40 @@ function Receipts({ match, info, onClose }: { match: Match; info: Info | null; o
   );
 }
 
-function Result({ match, mySeat, foe, onReceipts }: { match: Match; mySeat: 0 | 1; foe: string; onReceipts: () => void }) {
+function Result({ match, mySeat, spectator, foe, onReceipts }: { match: Match; mySeat: 0 | 1; spectator: boolean; foe: string; onReceipts: () => void }) {
   const r = match.result!;
-  const won = r.winner === mySeat;
+  const won = !spectator && r.winner === mySeat;
+  const nameOf = (i: number) => match.seats[i]?.name || `Seat ${i}`;
   const draw = r.winner === 2;
   const [opened, setOpened] = useState(false);
   const chest = match.chest;
   const tier = chest ? RARITY_TIER[chest.rarity] ?? "silver" : "silver";
+  // Tower health at the end, replayed from the revealed waves: the tiebreak when crowns are level.
+  const hp = useMemo(() => {
+    const sum = (st: ReturnType<typeof replay>, o: number) => st.towers.filter((t) => t.owner === o).reduce((a, t) => a + Math.max(0, t.hp), 0);
+    const start = replay(match.seed, undefined, [], 0);
+    const end = replay(match.seed, undefined, match.waves, resultTick(match.waves.length));
+    return { mine: sum(end, mySeat), theirs: sum(end, 1 - mySeat), full: Math.max(1, sum(start, mySeat)) };
+  }, [match.seed, match.waves, mySeat]);
   return (
     <div className="scrim result">
       <Confetti run={won} />
       <div className="sheet">
-        <img className="rmascot" src={won ? "/ui/cheer.webp" : draw ? "/ui/wave.webp" : "/ui/sleep.webp"} alt="" />
-        <Ribbon text={won ? "VICTORY" : draw ? "DRAW" : "DEFEAT"} />
-        <p className="vs-line">vs {foe}</p>
+        <img className="rmascot" src={won || spectator ? "/ui/cheer.webp" : draw ? "/ui/wave.webp" : "/ui/sleep.webp"} alt="" />
+        <Ribbon text={spectator ? (draw ? "DRAW" : `${nameOf(r.winner).toUpperCase().slice(0, 12)} WINS`) : won ? "VICTORY" : draw ? "DRAW" : "DEFEAT"} />
+        <p className="vs-line">{spectator ? `${nameOf(0)} vs ${nameOf(1)}` : `vs ${foe}`}</p>
         <div className="panel"><div className="in">
           <div className="between"><span className="dim">Crowns</span><b className="display" style={{ fontSize: 22 }}>{r.crowns[mySeat]} – {r.crowns[1 - mySeat]}</b></div>
           <div className="between"><span className="dim">Waves</span><b>{match.waves.length}{match.suddenDeath ? " (sudden death)" : ""}</b></div>
+          <div className="towerhp" aria-label={`Tower health: yours ${hp.mine}, theirs ${hp.theirs}`}>
+            <span className="dim">Tower health</span>
+            <div className="hpbars">
+              <i className="me" style={{ width: `${(hp.mine / hp.full) * 100}%` }} /><b>{hp.mine.toLocaleString()}</b>
+              <i className="them" style={{ width: `${(hp.theirs / hp.full) * 100}%` }} /><b>{hp.theirs.toLocaleString()}</b>
+            </div>
+          </div>
           {r.winner !== 2 && r.crowns[0] === r.crowns[1] ? (
-            <p className="dim small" style={{ margin: 0 }}>Crowns level, so it went to total tower health: {r.winner === mySeat ? "yours held up better." : "theirs held up better."}</p>
+            <p className="dim small" style={{ margin: 0 }}>Crowns level, so it went to total tower health: {spectator ? `${nameOf(r.winner)}'s held up better.` : r.winner === mySeat ? "yours held up better." : "theirs held up better."}</p>
           ) : null}
           <div className="between"><span className="dim">Settled</span><button className="tag" onClick={onReceipts}>on Sepolia · {match.txs.length} txs</button></div>
           {won ? (
