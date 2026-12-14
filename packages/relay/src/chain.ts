@@ -18,6 +18,23 @@ export const TYPES = {
     { name: "cardsHash", type: "bytes32" },
     { name: "deadline", type: "uint64" },
   ],
+  Coach: [
+    { name: "matchId", type: "uint256" },
+    { name: "seat", type: "uint8" },
+    { name: "coach", type: "address" },
+    { name: "on", type: "bool" },
+    { name: "deadline", type: "uint64" },
+  ],
+  Daily: [
+    { name: "player", type: "address" },
+    { name: "day", type: "uint32" },
+    { name: "deadline", type: "uint64" },
+  ],
+  BuySkin: [
+    { name: "player", type: "address" },
+    { name: "skin", type: "uint8" },
+    { name: "deadline", type: "uint64" },
+  ],
   Seal: [
     { name: "matchId", type: "uint256" },
     { name: "wave", type: "uint8" },
@@ -72,11 +89,19 @@ export async function chestHandles(id: bigint): Promise<[Hex, Hex]> {
   return [card, roll];
 }
 
+const FHE_GAS: Record<string, bigint> = { submitDeck: 15_000_000n, seal: 12_000_000n, closeWave: 12_000_000n, settle: 2_500_000n };
+
 export type TxLog = ReturnType<typeof parseEventLogs<typeof mempireAbi>>;
 export type Written = { hash: Hex; logs: TxLog; gas: bigint; block: bigint };
 
 /** The relayer: pays gas for every move. Players and the AI seat only sign (EIP-712); they never hold ETH. */
+let relayerSingleton: ReturnType<typeof makeRelayer> | undefined;
+/** One relayer per process: a single nonce queue for every writer. */
 export function relayer() {
+  return (relayerSingleton ??= makeRelayer());
+}
+
+function makeRelayer() {
   const account = privateKeyToAccount(requireKey("MEMPIRE_RELAYER_KEY"));
   const wallet = createWalletClient({ account, chain: sepolia, transport: http(RPC_URL) });
   let queue: Promise<unknown> = Promise.resolve();
@@ -84,7 +109,10 @@ export function relayer() {
   async function write(functionName: string, args: readonly unknown[], opts: { latest?: boolean } = {}): Promise<Written> {
     const job = queue.then(async () => {
       const { request } = await retryRead(() => publicClient.simulateContract({ ...contract, account, functionName, args, ...(opts.latest ? {} : at()) } as never));
-      const hash = await wallet.writeContract(request as never);
+      // Public RPCs are load-balanced: a lagging node's gas estimate can miss the seal that makes this call resolve the
+      // wave under FHE (7M+ gas), so the FHE-heavy calls get a fixed limit. Only gas used is paid.
+      const fixed = FHE_GAS[functionName];
+      const hash = await wallet.writeContract((fixed ? { ...(request as object), gas: fixed } : request) as never);
       const rc = await publicClient.waitForTransactionReceipt({ hash, timeout: 240_000 });
       if (rc.status !== "success") throw new Error(`${functionName} reverted onchain (${hash})`);
       pin(rc.blockNumber);
