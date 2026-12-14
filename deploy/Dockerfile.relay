@@ -1,0 +1,22 @@
+# Mempire relay: runs the AI seat, relays signed moves to MempireArena and publishes KMS-proven reveals.
+# Keys come from /app/packages/relay/.env, mounted read-only at runtime; nothing secret is baked into the image.
+FROM node:24-alpine
+RUN corepack enable 2>/dev/null || npm i -g pnpm@10.29.2
+WORKDIR /app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/relay/package.json packages/relay/package.json
+COPY packages/sim/package.json packages/sim/package.json
+RUN pnpm install --frozen-lockfile --filter @mempire/relay...
+COPY packages/sim/src packages/sim/src
+COPY packages/relay/src packages/relay/src
+COPY packages/relay/tsconfig.json packages/relay/tsconfig.json
+COPY packages/contracts/deployments packages/contracts/deployments
+COPY packages/contracts/abi packages/contracts/abi
+COPY packages/contracts/shared packages/contracts/shared
+RUN mkdir -p docs/proof && chown -R node:node docs
+USER node
+ENV NODE_ENV=production MEMPIRE_RELAY_PORT=8797
+EXPOSE 8797
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD wget -qO- http://127.0.0.1:8797/api/info >/dev/null || exit 1
+WORKDIR /app/packages/relay
+CMD ["node", "--import", "tsx", "src/server.ts"]

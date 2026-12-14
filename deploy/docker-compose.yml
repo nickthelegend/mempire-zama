@@ -1,0 +1,24 @@
+# VPS: /opt/hk/mempire-zama. `docker compose -f deploy/docker-compose.yml up -d --build`
+services:
+  mempire-relay:
+    build: { context: .., dockerfile: deploy/Dockerfile.relay }
+    container_name: mempire-zama-relay
+    restart: unless-stopped
+    mem_limit: 512m
+    volumes:
+      - ../packages/relay/.env:/app/packages/relay/.env:ro
+      - mempire-proof:/app/docs/proof
+    networks: [coolify]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.routers.hk-mempire-zama.rule=Host(`mempire-zama-api.201-18-198-162.sslip.io`)
+      - traefik.http.routers.hk-mempire-zama.entrypoints=https
+      - traefik.http.routers.hk-mempire-zama.tls=true
+      - traefik.http.routers.hk-mempire-zama.tls.certresolver=letsencrypt
+      - traefik.http.services.hk-mempire-zama.loadbalancer.server.port=8797
+volumes:
+  mempire-proof:
+networks:
+  coolify:
+    external: true
