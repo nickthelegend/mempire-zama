@@ -4,12 +4,13 @@ This list was taken from the libraries installed in this repo, not from memory:
 - `@fhevm/solidity` 0.13.4, `lib/FHE.sol`
 - `@zama-fhe/sdk` 4.0.0-alpha.13
 
-"v2" marks what the second contract deploy adds; "v3" the third (fog of war: ambush + surge, during the battle).
+"v2" marks what the second contract deploy adds; "v3" the third (fog of war: ambush + surge, during the battle); "v4" the
+fourth (every encrypted input bound to the seat that sends it; coach grants gated on the opponent's seal).
 
 | Zama technology | What it does | Where Mempire uses it |
 |---|---|---|
 | Encrypted types `euint8…256`, `ebool`, `eaddress` | values the chain stores and computes on without ever seeing them | cards and hand slots (`euint8`), Gems balances (`euint64`), skin ownership (`ebool`) |
-| Encrypted inputs + ZK input proofs (`externalEuintX`, `FHE.fromExternal`) | the browser encrypts and proves; the contract checks the proof is bound to the sender and the contract | your deck (8 bytes) and your sealed drops (2 bytes per wave, v3: plus your ambush lane) are encrypted in your browser |
+| Encrypted inputs + ZK input proofs (`externalEuintX`, `FHE.fromExternal`) | the browser encrypts and proves; the contract checks the proof is bound to the sender and the contract | your deck (8 bytes) and your sealed drops (2 bytes per wave, v3: plus your ambush lane) are encrypted in your browser. v4: bound to *your* address and sent by your key (`msg.sender == seat`), so nobody else can use, replay or re-use them in another match |
 | FHE arithmetic, bitwise and comparison (`add`, `and`, `shr`, `eq`, `lt`, `ge`, `min`, `max`, `select` …) | compute on ciphertexts | decoding a play byte (`and`/`shr`); picking the played card out of your hand (`eq` + `select`); refilling the hand (Clash-style cycle) with selects. v2: duplicate-card check on the deck, and the shop's "can you afford it" check (`ge` + `select`), with no revert and no leak. v3: the ambush check, `and(isUnit(card), eq(lane(spot), enemyTrap))`, computed on both seats' ciphertexts, so a missed trap is never revealed |
 | On-chain randomness (`randEuint8/16/64`, `randEbool`) | unbiased encrypted random numbers produced by the coprocessor | Fisher–Yates shuffle of both decks; chest card (`randEuint8(32)`) and rarity roll; v2: encrypted random Gem bonus on a win. v3: a surge roll per seat per wave (`randEuint8(16) < 3`) in the middle of the fight |
 | Access control list (`allow`, `allowThis`, `allowTransient`, `isSenderAllowed`) | who may use or decrypt each ciphertext | your hand and next card are allowed to your key only. v2: you can opt in to share your hand with the AI coach (a signed consent), and turning it off stops future grants |
@@ -38,14 +39,25 @@ This list was taken from the libraries installed in this repo, not from memory:
 ## Known limits (stated, not hidden)
 
 - **Shuffle bias.** Fisher–Yates needs a draw in [0, i]. For ranges of 2, 4 and 8 the contract uses `FHE.randEuint8(n)`,
-  which is exact. For 3, 5, 6 and 7 it uses `FHE.rem(FHE.randEuint8(), n)`, which has a modulo bias under 1/85. Chests use
-  ranges of 32 and 64, so they're exact.
+  which is exact. For 3, 5, 6 and 7 it uses (v4) `FHE.rem(FHE.randEuint16(), n)`, a modulo bias under 1/9000 (v3 used an
+  8-bit draw, under 1/85). Chests use ranges of 32 and 64, so they're exact.
 - **The battle seed is public.** `keccak256(matchId, prevrandao)` seeds the deterministic battle engine (unit jitter), so
   anyone can replay a match. It never touches the deal, the shuffle, chests or Gems, which all use FHE randomness.
-- **The relayer pays gas and posts every move,** but each move is the player's EIP-712 signature over the encrypted
-  handles, so the relayer can't change or invent one. It can refuse to post (liveness), and a seat that doesn't seal
-  in the 3-minute window plays nothing that wave.
+- **Players send their own moves (v4).** Up to v3 the relayer posted every move with the player's EIP-712 signature, and
+  the input proofs were bound to the relayer; a relayer could in principle have re-used a player's ciphertexts in a sham
+  match it opened and decrypted them there. v4 closes that: proofs are bound to the seat and `msg.sender` must be the
+  seat (tested in the contract suite and on Sepolia, see TESTING.md). The relay now only tops up gas, creates matches,
+  publishes KMS-proven reveals and settles. A seat that doesn't seal in the 3-minute window plays nothing that wave.
+- **The relayer settles the result.** It replays the revealed waves through the open-source engine and posts the winner,
+  crowns and final-state hash. It can't settle before a wave has been revealed (v4), and anyone can replay the match from
+  the `WaveRevealed` events and compare the hash (the app's Verify page does), but the contract doesn't run the battle
+  engine itself, so a wrong result would be detectable, not impossible.
+- **The elixir budget is checked by the engine, not the contract.** A drop you couldn't afford is dropped by the
+  deterministic engine at playback; the contract still cycles that card through your hand.
 - **The coach is a relay-run key.** When a player opts in, the relay can read that player's hand for that match. That is
-  the consent the player signs; proofs record only that a tip was given.
+  the consent the player signs; proofs record only that a tip was given. v4: the contract grants each wave's hand to the
+  coach only after the opponent has sealed that wave, so the coach can't inform the opponent's plays. In AI battles the
+  AI and the coach share an operator, so the coach still learns which of your cards are in hand for later waves; leave it
+  off if that matters to you.
 - **The AI seat is run by the relay**, which can decrypt the AI's own hand, never the human's (`NOT_ENTITLED`, tested on
   Sepolia). The AI's deck is published in its proof file after each match so its play can be audited.
