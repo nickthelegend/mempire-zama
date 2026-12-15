@@ -47,7 +47,16 @@ function save(key: string, v: unknown) {
 
 export type Profile = { name: string };
 export const loadProfile = (): Profile => load<Profile>(PROFILE, { name: "" });
-export const saveProfile = (p: Profile) => save(PROFILE, p);
+const PROFILE_EVENT = "mempire:profile";
+export const saveProfile = (p: Profile) => {
+  save(PROFILE, p);
+  window.dispatchEvent(new Event(PROFILE_EVENT));
+};
+/** Calls back whenever the profile is saved; returns the unsubscribe. */
+export const onProfile = (cb: () => void) => {
+  window.addEventListener(PROFILE_EVENT, cb);
+  return () => window.removeEventListener(PROFILE_EVENT, cb);
+};
 export const loadDeck = (fallback: number[]): number[] => {
   const d = load<number[] | null>(DECK, null);
   return Array.isArray(d) && d.length === 8 && new Set(d).size === 8 && d.every((x) => Number.isInteger(x) && x >= 0 && x < 32) ? d : fallback;

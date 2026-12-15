@@ -7,7 +7,7 @@ import { Home } from "./pages/Home.tsx";
 import { Verify } from "./pages/Verify.tsx";
 import { Shop } from "./pages/Shop.tsx";
 import { Board } from "./pages/Board.tsx";
-import { player, loadProfile } from "./lib/burner.ts";
+import { player, loadProfile, onProfile } from "./lib/burner.ts";
 import { go, useHash, useStats } from "./lib/hooks.ts";
 import { isMuted, onMuted, setMuted } from "./lib/sfx.ts";
 import { Chip } from "./components/kit.tsx";
@@ -58,7 +58,8 @@ export default function App() {
 function TopBar({ addr }: { addr: `0x${string}` }) {
   const { stats } = useStats(addr);
   const gemsShown = useShownGems();
-  const name = loadProfile().name || "New Emperor";
+  const [name, setName] = useState(() => loadProfile().name || "New Emperor");
+  useEffect(() => onProfile(() => setName(loadProfile().name || "New Emperor")), []);
   return (
     <header className="topbar">
       <span className="avatar"><img src="/ui/avatar_guest.webp" alt="" /></span>

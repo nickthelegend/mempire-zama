@@ -16,6 +16,7 @@ export function Home() {
   const { stats } = useStats(me.address);
   const [name, setName] = useState(loadProfile().name);
   const [busy, setBusy] = useState(false);
+  const [busyMode, setBusyMode] = useState<"ai" | "friend">("ai");
   const [err, setErr] = useState<string | null>(null);
   const deck = loadDeck(STARTER_DECK);
   const avg = deck.reduce((a, id) => a + ARCHETYPE_COST[ROSTER[id].archetype], 0) / 8;
@@ -31,6 +32,7 @@ export function Home() {
     setErr(null);
     const n = name.trim().slice(0, 18) || "Emperor";
     saveProfile({ name: n });
+    setBusyMode(mode);
     setBusy(true);
     try {
       const m = await api.create(me.address, n, mode);
@@ -64,12 +66,13 @@ export function Home() {
       <Panel className="rise">
         <label className="namefield">
           <span className="dim small">Your name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={18} placeholder="Emperor" autoComplete="nickname" />
+          <input value={name} onChange={(e) => { setName(e.target.value); saveProfile({ name: e.target.value.trim().slice(0, 18) }); }} maxLength={18} placeholder="Emperor" autoComplete="nickname" />
         </label>
         <Btn label="BATTLE" sub="vs AI · 4 waves" size="lg" icon="/ui/play.webp" busy={busy} disabled={!!infoErr} onClick={() => battle("ai")} />
         <div style={{ marginTop: 10 }}>
           <Btn label="BATTLE A FRIEND" sub="send a link" tone="blue" disabled={busy || !!infoErr} onClick={() => battle("friend")} />
         </div>
+        {busy && busyMode === "ai" ? <p className="dim small" role="status" style={{ margin: "10px 0 0", textAlign: "center" }}>Creating your match on Sepolia… ~20 s</p> : null}
         {err ? <p className="err" role="alert">{err}</p> : null}
         {infoErr ? <p className="err" role="alert">Relay offline: {infoErr}</p> : null}
         {last && playedMatches().find((m) => m.id === last && !m.result) ? (
