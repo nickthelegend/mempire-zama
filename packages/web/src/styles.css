@@ -510,3 +510,7 @@ details.why p { margin: 0; line-height: 1.5; }
 @keyframes vsZoom { from { transform: scale(1.12); opacity: 0.4; } }
 @media (prefers-reduced-motion: reduce) { .arena-load img, .vsintro.splash .vs-bg, .vs-names b { animation: none; } }
 .cardname b { font-weight: 800; color: #fff; }
+/* Home-screen (standalone) iOS: the status bar overlays the page and 100dvh can come up short, so pin the shell to
+   the screen edges and keep content out from under the clock and the notch. */
+@media (max-width: 899px) { .phone { position: fixed; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; height: auto; } }
+.phone { padding-top: env(safe-area-inset-top); }
