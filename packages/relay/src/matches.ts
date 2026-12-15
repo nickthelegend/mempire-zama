@@ -425,7 +425,19 @@ export function createMatches() {
           const hs = await pendingHandles(id);
           const r = await publicDecrypt(relSdk, hs);
           const v = hs.map((h) => Number(r.clearValues[h]));
-          tx(it, `wave ${wave + 1}: reveal (KMS proof)`, await rel.write("publishWave", [id, wave, r.abiEncodedClearValues, r.decryptionProof]));
+          // A lagging RPC node can simulate this against state from before the wave closed (BadPhase). Retry at the
+          // latest head while the chain still says this wave is waiting for its reveal; stop if it moved on.
+          for (let i = 0; ; i++) {
+            try {
+              tx(it, `wave ${wave + 1}: reveal (KMS proof)`, await rel.write("publishWave", [id, wave, r.abiEncodedClearValues, r.decryptionProof], { latest: i > 0 }));
+              break;
+            } catch (e) {
+              await syncHead();
+              const now = await getMatch(id);
+              if (now.phase !== Phase.Revealing || Number(now.wave) !== wave || i > 20) throw e;
+              await sleep(6000);
+            }
+          }
           m.waves = m.waves.slice(0, wave);
           m.waves.push({ cards: [v[0], v[2], v[4], v[6]], spots: [v[1], v[3], v[5], v[7]] });
           touch(it);
