@@ -7,7 +7,7 @@ official FHEVM Hardhat mock (no hand-written stubs).
 
 | Suite | Command | Result |
 |---|---|---|
-| Contracts (FHEVM mock) | `pnpm --filter @mempire/contracts test` | 19 passing |
+| Contracts (FHEVM mock) | `pnpm --filter @mempire/contracts test` | 22 passing |
 | Sim (engine, Sealed Waves, replay) | `pnpm --filter @mempire/sim test` | 9 passing |
 | Relay (AI planner, coach) | `pnpm --filter @mempire/relay test` | 4 passing |
 | Web | `pnpm --filter @mempire/web exec tsc --noEmit` + `vite build` | clean |
@@ -23,6 +23,58 @@ ambush; swapping only the trap ciphertext under a seat's signature is rejected.
 v4 adds: only the seat's own key can submit its deck or seal (`NotSeat` for anyone else, the relayer included); a player's
 encrypted deck can't be re-used by another key in a sham match (the input proof is bound to the seat that encrypted it);
 the coach is granted a hand only after the opponent has sealed that wave; settle needs at least one revealed wave.
+v5 adds: settle only proposes a result; only the losing seat can `accept` it (`NotLoser`), a draw needs both seats, a
+`dispute` ends the match with no rewards and no stats, and anyone can `finalize` after 10 minutes; a played card returns
+to queue place 1, 2 or 3 by `FHE.randEuint8` (the tests model every possible queue and check the hand stays in that set);
+one coach can't serve both seats; `voidMatch` frees a match stuck in Deck (10 min) or Settling (1 h); every FHE
+transaction is metered with `computeTransactionHCU` and must stay under 20M HCU and 5M depth.
+
+## Sepolia v5: the loser signs the result off (`pnpm --filter @mempire/relay e2e`)
+
+Contracts: MempireArena v5 `0xf250779BdAe98A8fD2B85487FF1F85E88884E740`, MempireGems `0x1b38C18D9d37346aF0a6D04b3bf45685EbC8D068`
+(Dec 15, both source-verified on Sourcify). Proof file: [docs/proof/v5/match-1.json](docs/proof/v5/match-1.json).
+
+A fresh player key plays a whole match against the AI seat and tries every attack v4 and v5 close:
+
+- the relayer submits the player's encrypted deck: **refused** (`submitDeck` reverts, `NotSeat`);
+- a sham match where the AI key deals itself the player's encrypted deck: **refused** (input proof bound to the player);
+- the relayer and the AI key user-decrypt the player's hand and next card: **refused** by the KMS (`NOT_ENTITLED`);
+- v5: after the relay proposes the result, the relayer tries to sign it off for the losing player: **refused**
+  (`accept` reverts: only the losing seat's key may sign off);
+- v5: the player replays the five revealed waves with the open-source engine, gets the same hash
+  (`0x…53d01eb6`) and signs the result off from its own key. Only then is the AI's chest rolled.
+
+22 transactions, 75,304,192 gas in all (five waves: crowns were level after four, so sudden death; Mempire AI won on
+tower damage).
+
+| Step | Tx | Gas |
+|---|---|---:|
+| createMatch | [0x584d6592…](https://sepolia.etherscan.io/tx/0x584d6592c599f4b4f67ad7898bf451f421e4898620483dc673cb866e536b2a64) | 680,161 |
+| AI deck (encrypted, FHE dedupe + shuffle + deal) | [0x913e3d1b…](https://sepolia.etherscan.io/tx/0x913e3d1b74f756d30f5dbde438a86615d970affc15a5941af62ed133e63f83a1) | 6,311,125 |
+| e2e's deck, sent by their own key (encrypted, FHE dedupe + shuffle + deal) | [0x1bbdb9d3…](https://sepolia.etherscan.io/tx/0x1bbdb9d381e6f1f7edaa54927efda2bb28a1e7dcb27e7a696413a31bfdbd863d) | 6,239,600 |
+| wave 1: AI seal (encrypted) + FHE resolve | [0x044ed24b…](https://sepolia.etherscan.io/tx/0x044ed24b802708a9b0edfb76a2932bce8c54703104ba0eb92ef915f07ef0f98b) | 11,033,428 |
+| wave 1: e2e's seal, sent by their own key (encrypted) | [0x85bc2f47…](https://sepolia.etherscan.io/tx/0x85bc2f472ec97f1150c046c034415a22ec22eef6c4a0f3cee76297d948f1b7d3) | 1,220,558 |
+| wave 1: reveal (KMS proof) | [0xbe5756c0…](https://sepolia.etherscan.io/tx/0xbe5756c0e8628fdd95f525b18752bbfbee35516733982df6492ed4077b161a8c) | 671,784 |
+| wave 2: AI seal (encrypted) + FHE resolve | [0xd1559267…](https://sepolia.etherscan.io/tx/0xd1559267a7b42e971dccf7f0f66e49d0a2c0d416d9689a041267c446ca14550d) | 9,956,380 |
+| wave 2: e2e's seal, sent by their own key (encrypted) | [0xfab59254…](https://sepolia.etherscan.io/tx/0xfab59254845ccd0d96d999c0d0b07bbe6fa79afdc06e0367753c356d0c3dbe3c) | 926,810 |
+| wave 2: reveal (KMS proof) | [0xfeab779b…](https://sepolia.etherscan.io/tx/0xfeab779b1a7f4e006d88d4d8d0f6f3c9b0831f9eb8ebdc46ce500e988a82a3fc) | 671,808 |
+| wave 3: AI seal (encrypted) + FHE resolve | [0xd473d268…](https://sepolia.etherscan.io/tx/0xd473d26864a7f2357e984824a0e4403f7cd391124fd1cf6d7a3eb6c3abdb5f13) | 9,956,380 |
+| wave 3: e2e's seal, sent by their own key (encrypted) | [0xd8def43b…](https://sepolia.etherscan.io/tx/0xd8def43bdd0f04ac560bf2b9e875974729a13fe5ff4abbdaafdab15b70b92391) | 926,822 |
+| wave 3: reveal (KMS proof) | [0xcdf70f92…](https://sepolia.etherscan.io/tx/0xcdf70f9251315ddc2aba52e45d4a3d6ce6c43dd7821fd699df54e46e588f86db) | 671,808 |
+| wave 4: AI seal (encrypted) + FHE resolve | [0x611542e3…](https://sepolia.etherscan.io/tx/0x611542e3605de474f378e354b79d07062031c4ca46531635ce0559fea0f57d2d) | 9,956,380 |
+| wave 4: e2e's seal, sent by their own key (encrypted) | [0xb166e4a9…](https://sepolia.etherscan.io/tx/0xb166e4a95b43da373dce78d7418dc9463d9af6fad4a86930ca608dd052eac130) | 926,822 |
+| wave 4: reveal (KMS proof) | [0x00141dd3…](https://sepolia.etherscan.io/tx/0x00141dd357513691c447961499b85aa143425978e51a6d77b3654e7d01065ca7) | 669,721 |
+| crowns level: sudden death | [0x409616ac…](https://sepolia.etherscan.io/tx/0x409616acee8ef295fe38022f4e8f46c75eefa8bca0cc1db38f1dd370736182cd) | 44,837 |
+| wave 5: AI seal (encrypted) + FHE resolve | [0xcd378544…](https://sepolia.etherscan.io/tx/0xcd3785444e8a9c3dec92f2a91a7769f026885b4f2ff7b856027a6ca6da8b7a91) | 9,956,368 |
+| wave 5: e2e's seal, sent by their own key (encrypted) | [0xdbe41f21…](https://sepolia.etherscan.io/tx/0xdbe41f2146fcd0162efacc1afc0a664ba37e728ef37773c77e8ddb4bb61afad7) | 926,798 |
+| wave 5: reveal (KMS proof) | [0x678fd55e…](https://sepolia.etherscan.io/tx/0x678fd55e9f27fe00215afe7af06d1e568c4b8ecb70accea75b775df7cb5c5c39) | 669,757 |
+| propose the result (nothing paid until the loser signs off) | [0x9e677a11…](https://sepolia.etherscan.io/tx/0x9e677a11f27e40d1edbf7dd121a266d0ebac8510ea5f5c732586bd242fc69a49) | 166,718 |
+| e2e replayed the battle and signed the result off (own key) | [0x259eb11a…](https://sepolia.etherscan.io/tx/0x259eb11a969e457a7e08888ed630a17d006c0765863f145cb412fb2bcb16ed75) | 2,193,948 |
+| AI chest (FHE random, KMS proof) | [0x0eddb6b7…](https://sepolia.etherscan.io/tx/0x0eddb6b75f5da3ab8e8af601dcfc6dd848beed8aac09823f9291a55f68600d54) | 526,179 |
+
+v5 also adds three contract tests: "result review" (a dispute pays nothing; an unanswered result finalises after the
+10-minute window), "stuck matches" (anyone can void a match stuck in Deck or Settling; nothing is paid) and "HCU budget"
+(every FHE transaction stays under Zama's 20M HCU / 5M depth limits; numbers in the README).
 
 ## Sepolia v4: players send their own encrypted moves (`pnpm --filter @mempire/relay e2e`)
 
@@ -74,6 +126,12 @@ The relay container was rebuilt and restarted during wave 1 of match 6. On start
 on-chain phase (`resumed at on-chain phase 2, 0 waves revealed`) and carried on: the player's seal resolved the wave,
 the reveal was published, and the match settled normally (16 transactions, Mempire AI 1–0). The page showed a
 "Can't reach the Mempire relay" banner for the ~20 s the relay was down, then cleared on its own.
+
+### A stranded v4 match (match 5)
+
+v4 match 5 (hosted relay) is still in Sealing, wave 1, on-chain: the browser that played it left mid-wave and v4 had
+no way to close a match nobody finishes (`closeWave` needs the relayer, which had moved on). v5 adds `voidMatch`, which
+anyone can call on a match stuck in Deck for 10 minutes or in Settling for an hour; it pays nothing.
 
 ## Sepolia v3: fog of war, scripted end-to-end (`pnpm --filter @mempire/relay e2e`)
 
