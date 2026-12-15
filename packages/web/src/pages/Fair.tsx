@@ -75,6 +75,7 @@ export function Fair() {
             <a className="txrow" href={addrUrl(info.contract)} target="_blank" rel="noreferrer"><span>MempireArena</span><span className="mono dim">{short(info.contract, 6)} ↗</span></a>
             <a className="txrow" href={addrUrl(info.relayer)} target="_blank" rel="noreferrer"><span>Relayer</span><span className="mono dim">{short(info.relayer, 6)} ↗</span></a>
             <a className="txrow" href={addrUrl(info.ai)} target="_blank" rel="noreferrer"><span>Emperor AI key</span><span className="mono dim">{short(info.ai, 6)} ↗</span></a>
+            {info.gems ? <a className="txrow" href={addrUrl(info.gems)} target="_blank" rel="noreferrer"><span>MempireGems · ERC-7984</span><span className="mono dim">{short(info.gems, 6)} ↗</span></a> : null}
           </div>
         ) : err ? <p className="err">Relay offline: {err}</p> : <p className="dim small">Loading addresses…</p>}
       </Panel>

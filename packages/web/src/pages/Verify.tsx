@@ -3,6 +3,7 @@ import type { Hex } from "viem";
 import { mempireAbi } from "../../../contracts/abi/MempireArena.ts";
 import { Btn, Card, Panel } from "../components/kit.tsx";
 import { useBattleArena } from "../lib/arena.ts";
+import { player } from "../lib/burner.ts";
 import { addrUrl, short } from "../lib/config.ts";
 import { publicClient } from "../lib/fhe.ts";
 import { go, loadInfo } from "../lib/hooks.ts";
@@ -25,6 +26,11 @@ type Chain = {
 };
 
 const ZERO = `0x${"0".repeat(64)}`;
+/** The settled hash is a small number in a bytes32: show it without the zero padding. */
+const compactHash = (h: Hex) => {
+  const x = BigInt(h).toString(16);
+  return x.length <= 16 ? `0x${x}` : `${h.slice(0, 10)}…${h.slice(-6)}`;
+};
 
 /** Read a battle straight from the MempireArena contract on Sepolia: no relay involved. */
 async function readChain(contract: Hex, id: bigint): Promise<Chain> {
@@ -46,10 +52,14 @@ async function readChain(contract: Hex, id: bigint): Promise<Chain> {
 export function Verify({ id }: { id: string }) {
   const [chain, setChain] = useState<Chain | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [ai, setAi] = useState<string | null>(null);
   useEffect(() => {
     let on = true;
     loadInfo()
-      .then((i) => readChain(i.contract, BigInt(id)))
+      .then((i) => {
+        if (on) setAi(i.ai.toLowerCase());
+        return readChain(i.contract, BigInt(id));
+      })
       .then((c) => on && setChain(c), (e: Error & { shortMessage?: string }) => on && setErr(e.shortMessage ?? e.message));
     return () => {
       on = false;
@@ -115,6 +125,11 @@ export function Verify({ id }: { id: string }) {
   }
   if (!chain) return <div className="center"><span className="spin" /><p className="dim">Reading battle #{id} from Sepolia…</p></div>;
 
+  const meAddr = player().address.toLowerCase();
+  const seatName = (i: number) => {
+    const a = chain.seats[i]?.toLowerCase();
+    return a === ai ? "Mempire AI" : a === meAddr ? `seat ${i} (you)` : `seat ${i}`;
+  };
   const name = (card: number, spot: number) => (ROSTER[card]?.archetype === 5 ? SPELL_SPOT_NAMES : UNIT_SPOT_NAMES)[spot % 8];
   return (
     <div className="stack">
@@ -127,10 +142,11 @@ export function Verify({ id }: { id: string }) {
           <div className={`verdict ${check.hashOk && check.winnerOk && check.crownsOk ? "ok" : "bad"}`}>
             <b className="display">{check.hashOk && check.winnerOk && check.crownsOk ? "✓ Replay matches the chain" : "✗ Replay does NOT match"}</b>
             <div className="vrow"><span>Final state hash</span><span className="mono">{check.hashOk ? "match" : "differs"}</span></div>
-            <div className="vrow"><span>Winner</span><span>{check.winner === 2 ? "draw" : `seat ${check.winner}`} {check.winnerOk ? "✓" : "✗"}</span></div>
+            <div className="vrow"><span>Winner</span><span>{check.winner === 2 ? "draw" : seatName(check.winner)} {check.winnerOk ? "✓" : "✗"}</span></div>
             <div className="vrow"><span>Crowns</span><span>{check.crowns[0]}–{check.crowns[1]} {check.crownsOk ? "✓" : "✗"}</span></div>
+            {check.winner !== 2 && check.crowns[0] === check.crowns[1] ? <p className="dim small" style={{ margin: 0 }}>Crowns level → decided on tower health (replayed).</p> : null}
             <div className="vrow"><span>Replayed</span><span>{chain.waves.length} waves · {check.tick} ticks in {check.ms} ms</span></div>
-            <p className="mono dim" style={{ overflowWrap: "anywhere", margin: "6px 0 0" }}>{chain.finalHash}</p>
+            <div className="vrow"><span>State hash</span><span className="mono" title={chain.finalHash}>{compactHash(chain.finalHash)}</span></div>
           </div>
         ) : (
           <p className="note">Not settled yet: {chain.waves.length} wave{chain.waves.length === 1 ? "" : "s"} revealed so far.</p>
@@ -161,7 +177,7 @@ export function Verify({ id }: { id: string }) {
                   return (
                     <div key={i} className={`wplay ${i < 2 ? "s0" : "s1"}`}>
                       {none ? <div className="wnone">pass</div> : <Card id={c} cost={false} />}
-                      <small>{i < 2 ? "seat 0" : "seat 1"}{none ? "" : ` · ${name(c, w.spots[i])}`}</small>
+                      <small>{seatName(i < 2 ? 0 : 1)}{none ? "" : ` · ${name(c, w.spots[i])}`}</small>
                     </div>
                   );
                 })}
@@ -169,7 +185,7 @@ export function Verify({ id }: { id: string }) {
             </div>
           ))}
         </div>
-        <p className="dim small" style={{ marginBottom: 0 }}>Seat 0 <span className="mono">{short(chain.seats[0])}</span> · seat 1 <span className="mono">{short(chain.seats[1])}</span>. Hands and decks were never revealed: only these plays.</p>
+        <p className="dim small" style={{ marginBottom: 0 }}>{seatName(0)} <span className="mono">{short(chain.seats[0])}</span> · {seatName(1)} <span className="mono">{short(chain.seats[1])}</span>. Hands and decks were never revealed: only these plays.</p>
       </Panel>
     </div>
   );
