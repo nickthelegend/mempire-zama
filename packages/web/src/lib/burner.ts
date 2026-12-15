@@ -62,3 +62,27 @@ export const loadDeck = (fallback: number[]): number[] => {
   return Array.isArray(d) && d.length === 8 && new Set(d).size === 8 && d.every((x) => Number.isInteger(x) && x >= 0 && x < 32) ? d : fallback;
 };
 export const saveDeck = (d: number[]) => save(DECK, d);
+
+/** The raw player key, for the user's own backup (Profile sheet → copy). Never log or render it. */
+export const exportKey = (): `0x${string}` => {
+  player();
+  return mem as `0x${string}`;
+};
+/** Replaces this browser's player key with a backed-up one. Throws a readable error if the key is malformed. */
+export function importKey(raw: string): `0x${string}` {
+  const k = raw.trim();
+  if (!/^0x[0-9a-fA-F]{64}$/.test(k)) throw new Error("A key is 0x followed by 64 hex characters.");
+  let address: `0x${string}`;
+  try {
+    address = privateKeyToAccount(k as `0x${string}`).address;
+  } catch {
+    throw new Error("That isn't a valid private key.");
+  }
+  try {
+    localStorage.setItem(KEY, k);
+  } catch {
+    throw new Error("This browser blocks storage, so the key can't be saved.");
+  }
+  mem = k as `0x${string}`;
+  return address;
+}

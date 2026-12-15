@@ -448,3 +448,6 @@ details.why p { margin: 0; line-height: 1.5; }
 .primer-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(157,178,255,0.3); }
 .primer-dots i.on { background: var(--gold); }
 .primer-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+.profbtn { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 44px; text-align: left; }
+.profaddr { display: grid; gap: 4px; }
+.profaddr a { font-size: 12px; overflow-wrap: anywhere; color: var(--gold-hi); }

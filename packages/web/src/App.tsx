@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Battle } from "./pages/Battle.tsx";
 import { Cards } from "./pages/Cards.tsx";
 import { DeckPage } from "./pages/Deck.tsx";
@@ -13,6 +14,7 @@ import { isMuted, onMuted, setMuted } from "./lib/sfx.ts";
 import { Chip } from "./components/kit.tsx";
 import { useShownGems } from "./lib/gems.ts";
 import { PrimerHost } from "./components/Primer.tsx";
+import { ProfileSheet } from "./components/ProfileSheet.tsx";
 
 const TABS = [
   { path: "/", label: "Home", icon: "/ui/nav-home.webp" },
@@ -63,18 +65,22 @@ function TopBar({ addr }: { addr: `0x${string}` }) {
   const gemsShown = useShownGems();
   const [name, setName] = useState(() => loadProfile().name || "New Emperor");
   useEffect(() => onProfile(() => setName(loadProfile().name || "New Emperor")), []);
+  const [profile, setProfile] = useState(false);
   return (
     <header className="topbar">
-      <span className="avatar"><img src="/ui/avatar_guest.webp" alt="" /></span>
-      <div className="who">
-        <b>{name}</b>
-        <span className="mono">{addr.slice(0, 6)}…{addr.slice(-4)}</span>
-      </div>
+      <button className="profbtn" onClick={() => setProfile(true)} aria-label={`${name}: open your profile`}>
+        <span className="avatar"><img src="/ui/avatar_guest.webp" alt="" /></span>
+        <div className="who">
+          <b>{name}</b>
+          <span className="mono">{addr.slice(0, 6)}…{addr.slice(-4)}</span>
+        </div>
+      </button>
       <Chip icon="/ui/crown.webp" value={stats ? stats.wins : "–"} label="wins on Sepolia" />
       <button className="chipbtn" onClick={() => go("/shop")} aria-label="Gems: encrypted, open the shop to reveal">
         <Chip icon="/ui/item-gem.webp" value={gemsShown ?? "🔒"} label={gemsShown === null ? "Gems (encrypted)" : "Gems (decrypted for you only)"} />
       </button>
       <MuteButton />
+      {profile ? createPortal(<ProfileSheet onClose={() => setProfile(false)} />, document.body) : null}
     </header>
   );
 }
