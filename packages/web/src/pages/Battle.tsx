@@ -995,6 +995,10 @@ function Review({ match, mySeat, spectator, contract, onSent }: { match: Match; 
   const rv = match.review;
   const nameOf = (i: number) => match.seats[i]?.name || `Seat ${i}`;
   const losers = r.winner === 2 ? [0, 1] : [1 - r.winner];
+  // The final-state hash is a small number padded to 32 bytes: show its tail, which is the part that differs.
+  const shortHash = (h: string) => `0x…${h.slice(-8)}`;
+  const whoSigned = (seats: number[]) =>
+    seats.length === 1 && !spectator && seats[0] === mySeat ? "You signed it off from your own key" : `${seats.map(nameOf).join(" and ")} signed it off from their own key${seats.length > 1 ? "s" : ""}`;
   const [step, setStep] = useState<{ busy?: string; err?: string; hash?: Hex }>({});
   const sent = useRef(false);
   const send = useCallback(async (fn: "accept" | "dispute") => {
@@ -1019,13 +1023,13 @@ function Review({ match, mySeat, spectator, contract, onSent }: { match: Match; 
   const left = rv ? Math.max(0, Math.ceil((rv.until - Date.now()) / 60000)) : 0;
   return (
     <div className="review" aria-label="Result review">
-      <div className="rvrow ok"><i>1</i><span>Relay proposed: {r.winner === 2 ? "draw" : `${nameOf(r.winner)} wins`} <code>{r.finalHash.slice(0, 10)}…</code></span></div>
-      <div className={`rvrow ${same ? "ok" : "bad"}`}><i>2</i><span>{spectator ? "This browser" : "Your browser"} replayed {match.waves.length} waves: <code>{mine.hash.slice(0, 10)}…</code> {same ? "same hash" : "DIFFERENT hash"}</span></div>
+      <div className="rvrow ok"><i>1</i><span>Relay proposed: {r.winner === 2 ? "draw" : `${nameOf(r.winner)} wins`} <code>{shortHash(r.finalHash)}</code></span></div>
+      <div className={`rvrow ${same ? "ok" : "bad"}`}><i>2</i><span>{spectator ? "This browser" : "Your browser"} replayed {match.waves.length} waves: <code>{shortHash(mine.hash)}</code> {same ? "same hash" : "DIFFERENT hash"}</span></div>
       <div className={`rvrow ${rv?.disputed ? "bad" : losers.every((s) => rv?.accepted[s]) || rv?.finalized ? "ok" : "wait"}`}>
         <i>3</i>
         <span>
           {rv?.disputed ? "Disputed on-chain: no rewards, no stats"
-            : losers.every((s) => rv?.accepted[s]) ? `${losers.map(nameOf).join(" and ")} signed it off from their own key`
+            : losers.every((s) => rv?.accepted[s]) ? whoSigned(losers)
             : rv?.finalized ? "No dispute in 10 minutes: finalised"
             : step.busy ?? `Waiting for ${losers.filter((s) => !rv?.accepted[s]).map(nameOf).join(" and ")} to sign it off (or ${left} min)`}
         </span>

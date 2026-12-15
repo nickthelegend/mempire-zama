@@ -481,9 +481,13 @@ details.why p { margin: 0; line-height: 1.5; }
 
 .disclaimer { margin: 4px 8px 0; font-size: 11px; color: var(--dim); text-align: center; opacity: 0.8; }
 /* AMBUSHED / SURGE: corner ribbons that leave the card art and ticker readable */
-.strip .fx { top: -6px; left: auto; right: -8px; transform: rotate(8deg); font-size: 10px; padding: 2px 5px; }
+/* inside the card frame, so two tagged cards side by side never overlap each other or the "You" label */
+.strip .fx { top: 34%; left: 2px; right: 2px; transform: rotate(-4deg); font-size: 9px; padding: 2px 0; text-align: center; letter-spacing: 0; }
 .strip .fx img { display: none; }
-.strip .fx-surge { top: auto; bottom: 18px; left: -8px; right: auto; transform: rotate(-8deg); }
+.strip .fx-surge { top: auto; bottom: 26px; left: 2px; right: 2px; transform: rotate(3deg); }
+.strip figure { width: 62px; }
+.strip .card .foot { font-size: 9.5px; letter-spacing: -0.01em; }
+.strip figcaption { white-space: normal; line-height: 1.1; font-size: 10px; min-height: 22px; }
 
 .whosees { width: 100%; border-collapse: collapse; font-size: 12px; }
 .whosees caption { text-align: left; font-size: 18px; margin-bottom: 8px; }
