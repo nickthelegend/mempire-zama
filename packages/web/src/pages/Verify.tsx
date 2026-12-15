@@ -4,7 +4,8 @@ import { mempireAbi } from "../../../contracts/abi/MempireArena.ts";
 import { Btn, Card, Panel } from "../components/kit.tsx";
 import { useBattleArena } from "../lib/arena.ts";
 import { player } from "../lib/burner.ts";
-import { addrUrl, short } from "../lib/config.ts";
+import { api } from "../lib/api.ts";
+import { addrUrl, short, txUrl } from "../lib/config.ts";
 import { publicClient } from "../lib/fhe.ts";
 import { go, loadInfo } from "../lib/hooks.ts";
 import { ROSTER } from "../lib/roster.ts";
@@ -53,6 +54,21 @@ export function Verify({ id }: { id: string }) {
   const [chain, setChain] = useState<Chain | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [ai, setAi] = useState<string | null>(null);
+  const [settleTx, setSettleTx] = useState<Hex | null>(null);
+  useEffect(() => {
+    // The settle tx hash is only in the relay's match log; the verdict above never depends on it.
+    let on = true;
+    api.match(id).then(
+      (m) => {
+        const t = m.matchId === id ? m.txs.find((x) => x.label.startsWith("settle")) : undefined;
+        if (on && t) setSettleTx(t.hash);
+      },
+      () => {},
+    );
+    return () => {
+      on = false;
+    };
+  }, [id]);
   useEffect(() => {
     let on = true;
     loadInfo()
@@ -147,6 +163,7 @@ export function Verify({ id }: { id: string }) {
             {check.winner !== 2 && check.crowns[0] === check.crowns[1] ? <p className="dim small" style={{ margin: 0 }}>Crowns level → decided on tower health (replayed).</p> : null}
             <div className="vrow"><span>Replayed</span><span>{chain.waves.length} waves · {check.tick} ticks in {check.ms} ms</span></div>
             <div className="vrow"><span>State hash</span><span className="mono" title={chain.finalHash}>{compactHash(chain.finalHash)}</span></div>
+            {settleTx ? <a className="linkbtn" style={{ margin: 0 }} href={txUrl(settleTx)} target="_blank" rel="noreferrer">Settled on Sepolia →</a> : null}
           </div>
         ) : (
           <p className="note">Not settled yet: {chain.waves.length} wave{chain.waves.length === 1 ? "" : "s"} revealed so far.</p>
