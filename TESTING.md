@@ -7,15 +7,38 @@ official FHEVM Hardhat mock (no hand-written stubs).
 
 | Suite | Command | Result |
 |---|---|---|
-| Contracts (FHEVM mock) | `pnpm --filter @mempire/contracts test` | 15 passing |
-| Sim (engine, Sealed Waves, replay) | `pnpm --filter @mempire/sim test` | 6 passing |
-| Relay (AI planner, coach) | `pnpm --filter @mempire/relay test` | 2 passing |
+| Contracts (FHEVM mock) | `pnpm --filter @mempire/contracts test` | 18 passing |
+| Sim (engine, Sealed Waves, replay) | `pnpm --filter @mempire/sim test` | 8 passing |
+| Relay (AI planner, coach) | `pnpm --filter @mempire/relay test` | 4 passing |
 | Web | `pnpm --filter @mempire/web exec tsc --noEmit` + `vite build` | clean |
 
 The contract tests cover: the shuffle and deal (only the seat can read its hand), `FHE.select` play resolution and the
 card cycle, seal replays / wrong waves / forged and swapped signatures, the wave window, forged KMS proofs and cleartexts,
 settle / sudden death / draws / early king kills, chest distribution, the duplicate-deck swap, coach consent on and off,
 the FHE-random Gems reward, daily streaks, and the shop (short balance buys nothing with no revert; no signature replay).
+v3 adds fog of war: an ambush flags only the enemy units that walk into its lane (spells and no-plays never), a missed
+trap reveals nothing and each trap is user-decryptable by its own seat only (enemy, relayer and public decryption are
+refused); the surge roll is the same for both of a seat's plays and is random across 40 rolls; a timed-out seat sets no
+ambush; swapping only the trap ciphertext under a seat's signature is rejected.
+
+## Sepolia v3: fog of war, scripted end-to-end (`pnpm --filter @mempire/relay e2e`)
+
+Contracts: MempireArena v3 `0x1A991AAA2706B38B24B678D65059132318eCCEfc`, MempireGems `0xa891Fd18d90FeFf80f5553e3CFaFe49789A5c49D`
+(Dec 15). Proof file: [docs/proof/v3/match-1.json](docs/proof/v3/match-1.json).
+
+Match 1, a scripted player vs the Emperor AI, both ambushing every wave: 5 waves (crowns level after 4, so sudden death),
+18 transactions, settled with the replayed hash `0x…41c4a10c`. Revealed spot bytes (spot | ambushed·8 | surge·16):
+
+| Wave | Player drops (spot bytes) | AI drops (spot bytes) | What happened |
+|---|---|---|---|
+| 1 | WIF, SOL @ 10, 9 | DOT @ 26, pass @ 16 | the AI's left-lane ambush caught both; the player's left ambush caught DOT; the AI surged |
+| 2 | NVDA, TSLA @ 10, 9 | AVAX, BRETT @ 2, 1 | the AI caught both again; the player's ambush (right) missed and stayed encrypted |
+| 3 | ETH, BTC @ 26, 25 | ADA, META @ 1, 1 | caught + player surge; the player's centre ambush missed |
+| 4 | WIF, SOL @ 10, 9 | DOT, MOODENG @ 10, 9 | both sides' left ambushes hit |
+| 5 | NVDA, TSLA @ 10, 9 | AVAX, BRETT @ 18, 17 | caught; the AI surged, the player's right ambush missed |
+
+Gas on Sepolia: the second seal (FHE resolve with fog of war) 9.4–10.5M, each KMS-proof reveal ~0.67M. Earlier the
+relayer and the AI key were refused (`NOT_ENTITLED`) when they tried to decrypt the player's hand.
 
 ## Sepolia: scripted end-to-end (`pnpm --filter @mempire/relay e2e:v2`)
 
