@@ -5,6 +5,7 @@ import { FRAME, artFor, frameView, setFrame, sheetFor, textureFor, warmArt } fro
 import { makeAlphaMask } from './unitMask';
 import { FP } from '../sim/fixed';
 import { Archetype } from '../sim/types';
+import { ARCHETYPES, effectiveDef, scaleByLevel } from '../sim';
 import type { SimState, Unit } from '../sim/types';
 import { useArena as useMatch } from './arenaStore';
 import { vfx } from './vfx';
@@ -634,12 +635,17 @@ export function UnitsBillboard() {
 
       // Health drains toward the true value instead of stepping to it, so a
       // burst of chip damage reads as one continuous loss.
-      const hpPct = Math.max(0, Math.min(1, u.hp / u.maxHp));
+      // Fog of war, read from the unit itself (render only, nothing hashed): an ambushed unit spawned with less than its
+      // card's HP, so its bar is measured against the card's normal HP and starts part-empty; a surging unit spawned
+      // with more, so its bar turns gold.
+      const normalHp = scaleByLevel(effectiveDef(ARCHETYPES[u.archetype], u.trait, u.archetype).hp, u.level);
+      const fog = u.maxHp < normalHp * 0.8 ? 'ambushed' : u.maxHp > normalHp * 1.2 ? 'surged' : '';
+      const hpPct = Math.max(0, Math.min(1, u.hp / (fog === 'ambushed' ? normalHp : u.maxHp)));
       lu.hpShown += (hpPct - lu.hpShown) * (1 - Math.exp(-dt * 9));
       lu.barFill.scale.x = lu.barWidth * lu.hpShown;
       // Fades toward danger as it empties, so a nearly-dead unit is legible at
       // a glance without reading the bar's length.
-      lu.barFillMat.color.set(lu.hpShown < 0.3 ? '#ff4d4d' : lu.hex);
+      lu.barFillMat.color.set(lu.hpShown < 0.3 ? '#ff4d4d' : fog === 'surged' ? '#ffd04a' : fog === 'ambushed' ? '#ff8a3c' : lu.hex);
       lu.bar.position.y = h * 1.02 * pop + drop + bob * 0.1;
 
       lu.shadow.scale.setScalar(pop * (0.9 + bob * 0.16));

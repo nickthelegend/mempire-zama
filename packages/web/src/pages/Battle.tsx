@@ -321,12 +321,16 @@ export function Battle({ id }: { id: string }) {
     if (prevRevealed.current !== null && revealed > prevRevealed.current) {
       setStrip(revealed - 1);
       sfx("reward", 0.5);
-      const t = setTimeout(() => setStrip(null), 4200);
-      prevRevealed.current = revealed;
-      return () => clearTimeout(t);
     }
     prevRevealed.current = revealed;
   }, [revealed, match]);
+  // its own timer, keyed on the strip only: polling re-renders must not keep cancelling it (the strip used to stay up
+  // for the whole wave and hide the fight)
+  useEffect(() => {
+    if (strip === null) return;
+    const t = setTimeout(() => setStrip(null), 4600);
+    return () => clearTimeout(t);
+  }, [strip]);
 
   // ── peek test: ask the KMS for the enemy's hand with your key ───────────────────────────────────────────────────
   const [peek, setPeek] = useState<{ busy: boolean; text?: string; ok?: boolean } | null>(null);
@@ -700,13 +704,12 @@ function RevealStrip({ wave, index, mySeat, foe, myTrap }: { wave: { cards: numb
       <figcaption>{spotName(p.card, p.spot)}</figcaption>
     </figure>
   );
-  const line = caught.length
-    ? `Your ${LANE_NAMES[myTrap ?? 0]} ambush caught ${caught.map((p) => ROSTER[p.card].ticker).join(" + ")}: −45% HP`
-    : hitMe.length
-      ? `Ambushed! ${hitMe.map((p) => ROSTER[p.card].ticker).join(" + ")} walked into their trap: −45% HP`
-      : myTrap !== undefined && myTrap < 3
-        ? `Your ${LANE_NAMES[myTrap]} ambush caught nobody, and stays encrypted`
-        : null;
+  const good = caught.length
+    ? `Your ${myTrap !== undefined && myTrap < 3 ? LANE_NAMES[myTrap] + " " : ""}ambush caught ${caught.map((p) => ROSTER[p.card].ticker).join(" + ")}: −45% HP`
+    : myTrap !== undefined && myTrap < 3
+      ? `Your ${LANE_NAMES[myTrap]} ambush caught nobody, and stays encrypted`
+      : null;
+  const bad = hitMe.length ? `Ambushed! ${hitMe.map((p) => ROSTER[p.card].ticker).join(" + ")} walked into their trap: −45% HP` : null;
   return (
     <div className="strip" role="status">
       <b className="display">WAVE {index + 1} REVEALED</b>
@@ -721,7 +724,8 @@ function RevealStrip({ wave, index, mySeat, foe, myTrap }: { wave: { cards: numb
           <div className="mini">{theirs.length ? theirs.map((p, i) => fig(p, i, 0.3)) : <em>pass</em>}</div>
         </div>
       </div>
-      {line ? <p className={`strip-fx ${caught.length ? "good" : hitMe.length ? "bad" : ""}`}>{line}</p> : null}
+      {good ? <p className={`strip-fx ${caught.length ? "good" : ""}`}>{good}</p> : null}
+      {bad ? <p className="strip-fx bad">{bad}</p> : null}
       {surged(mySeat) || surged((1 - mySeat) as 0 | 1) ? <p className="strip-fx surge"><img src="/ui/surge.webp" alt="" /> FHE-random surge: +35% HP and spell damage this wave</p> : null}
     </div>
   );
