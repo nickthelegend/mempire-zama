@@ -9,6 +9,10 @@ import type { MempireArena, MempireGems } from "../types";
 const Phase = { None: 0, Deck: 1, Sealing: 2, Revealing: 3, Settling: 4, Chest: 5, Over: 6 } as const;
 const NONE = 255;
 const play = (slot: number, spot: number) => slot | (spot << 3);
+const NO_TRAP = 3;
+const SPELLS = [16, 17, 24, 25, 26, 30];
+const AMBUSHED = 8;
+const SURGED = 16;
 
 /** Test oracle only: the mock debugger reads any handle without the ACL. Never used by the app. */
 const peek = async (h: string) => Number(await fhevm.debugger.decryptEuint(FhevmType.euint8, h));
@@ -56,6 +60,7 @@ describe("MempireArena", function () {
       { name: "seat", type: "uint8" },
       { name: "playA", type: "bytes32" },
       { name: "playB", type: "bytes32" },
+      { name: "trap", type: "bytes32" },
       { name: "deadline", type: "uint64" },
     ],
   };
@@ -81,17 +86,16 @@ describe("MempireArena", function () {
     return rc;
   }
 
-  async function sealArgs(id: bigint, wave: number, seat: number, a: number, b: number, signer = seat === 0 ? human : ai) {
-    const enc = await fhevm.createEncryptedInput(address, relayer.address).add8(a).add8(b).encrypt();
-    const pa = ethers.hexlify(enc.handles[0]);
-    const pb = ethers.hexlify(enc.handles[1]);
+  async function sealArgs(id: bigint, wave: number, seat: number, a: number, b: number, signer = seat === 0 ? human : ai, trap = NO_TRAP) {
+    const enc = await fhevm.createEncryptedInput(address, relayer.address).add8(a).add8(b).add8(trap).encrypt();
+    const [pa, pb, pt] = enc.handles.map((h) => ethers.hexlify(h));
     const dl = await deadline();
-    const sig = await signer.signTypedData(domain(), SealT, { matchId: id, wave, seat, playA: pa, playB: pb, deadline: dl });
-    return [id, wave, seat, pa, pb, enc.inputProof, dl, sig] as const;
+    const sig = await signer.signTypedData(domain(), SealT, { matchId: id, wave, seat, playA: pa, playB: pb, trap: pt, deadline: dl });
+    return [id, wave, seat, [pa, pb, pt], enc.inputProof, dl, sig] as const;
   }
 
-  async function seal(id: bigint, wave: number, seat: number, a: number, b: number) {
-    const rc = (await (await z.connect(relayer).seal(...(await sealArgs(id, wave, seat, a, b)))).wait())!;
+  async function seal(id: bigint, wave: number, seat: number, a: number, b: number, trap = NO_TRAP) {
+    const rc = (await (await z.connect(relayer).seal(...(await sealArgs(id, wave, seat, a, b, seat === 0 ? human : ai, trap)))).wait())!;
     return rc;
   }
 
@@ -181,7 +185,8 @@ describe("MempireArena", function () {
     expect((await z.getMatch(id)).phase).to.equal(Phase.Revealing);
     const [cards, spots] = await publishWave(id, 0);
     expect(cards.map(Number)).to.deep.equal([s0.hand[2], NONE, NONE, NONE]);
-    expect(Number(spots[0])).to.equal(5);
+    expect(Number(spots[0]) & 7).to.equal(5);
+    expect(Number(spots[0]) & AMBUSHED).to.equal(0); // nobody set an ambush
     // The AI's hand didn't move; the human's slot 2 took the next card.
     expect(await state(id, 1)).to.deep.equal(s1);
     const after = await state(id, 0);
@@ -209,7 +214,7 @@ describe("MempireArena", function () {
       note("seal (2nd, + FHE resolve)", (await seal(id, w, 1, a1, b1)).gasUsed);
       const [cards, spots] = await publishWave(id, w);
       expect(cards.map(Number)).to.deep.equal(want);
-      expect(spots.map(Number)).to.deep.equal([a0 >> 3, b0 >> 3, a1 >> 3, b1 >> 3]);
+      expect(spots.map((n) => Number(n) & 7)).to.deep.equal([a0 >> 3, b0 >> 3, a1 >> 3, b1 >> 3]);
       expect(await state(id, 0)).to.deep.equal(model0);
       expect(await state(id, 1)).to.deep.equal(model1);
     }
@@ -217,6 +222,80 @@ describe("MempireArena", function () {
     // Over 8 plays from slot 0 twice etc., every card that came out was in the deck.
     const all = await Promise.all([0, 1, 2, 3].map((w) => z.waveOf(id, w)));
     for (const [cards] of all) for (const c of cards.slice(0, 2).map(Number)) if (c !== NONE) expect(STARTER_DECK).to.include(c);
+  });
+
+  it("fog of war: an ambush flags only the enemy units that walk into its lane; a miss reveals nothing", async function () {
+    const id = await ready();
+    const s0 = await state(id, 0);
+    const unitSlot = s0.hand.findIndex((c) => !SPELLS.includes(c));
+    const spellSlot = s0.hand.findIndex((c) => SPELLS.includes(c));
+    expect(unitSlot).to.be.greaterThanOrEqual(0);
+    // Wave 1: the AI ambushes the left lane (0). The human drops a unit at left mid (spot 1, left lane) and a spell
+    // (or nothing) at spot 2. The human ambushes the centre (2); the AI plays nothing.
+    await seal(id, 0, 1, play(4, 0), play(4, 0), 0);
+    await seal(id, 0, 0, play(unitSlot, 1), spellSlot >= 0 ? play(spellSlot, 2) : play(4, 2), 2);
+    const [cards, spots] = await publishWave(id, 0);
+    expect(Number(cards[0])).to.equal(s0.hand[unitSlot]);
+    expect(Number(spots[0]) & 7).to.equal(1);
+    expect(Number(spots[0]) & AMBUSHED).to.equal(AMBUSHED); // walked into the ambush
+    expect(Number(spots[1]) & AMBUSHED).to.equal(0); // spells (and no-plays) fly over ambushes
+    expect(Number(spots[2]) & AMBUSHED).to.equal(0); // the human's centre trap had nothing to catch
+    expect(Number(spots[3]) & AMBUSHED).to.equal(0);
+    // Each trap is readable by its own seat only: never by the enemy, the relayer or the public.
+    const trapAi = await z.trapOf(id, 1);
+    const trapHuman = await z.trapOf(id, 0);
+    expect(Number(await fhevm.userDecryptEuint(FhevmType.euint8, trapAi, address, ai))).to.equal(0);
+    expect(Number(await fhevm.userDecryptEuint(FhevmType.euint8, trapHuman, address, human))).to.equal(2);
+    await expect(fhevm.userDecryptEuint(FhevmType.euint8, trapHuman, address, ai)).to.be.rejected;
+    await expect(fhevm.userDecryptEuint(FhevmType.euint8, trapHuman, address, relayer)).to.be.rejected;
+    await expect(fhevm.publicDecrypt([trapHuman])).to.be.rejected;
+
+    // Wave 2: the AI guesses wrong (right lane); the same unit lane is not flagged.
+    const s1 = await state(id, 0);
+    const unit2 = s1.hand.findIndex((c) => !SPELLS.includes(c));
+    await seal(id, 1, 1, play(4, 0), play(4, 0), 1);
+    await seal(id, 1, 0, play(unit2, 0), play(4, 0), NO_TRAP);
+    const [, spots2] = await publishWave(id, 1);
+    expect(Number(spots2[0]) & AMBUSHED).to.equal(0);
+    // Centre lane: spots 6 and 7.
+    const s2 = await state(id, 0);
+    const unit3 = s2.hand.findIndex((c) => !SPELLS.includes(c));
+    await seal(id, 2, 1, play(4, 0), play(4, 0), 2);
+    await seal(id, 2, 0, play(unit3, 7), play(4, 0), NO_TRAP);
+    const [, spots3] = await publishWave(id, 2);
+    expect(Number(spots3[0]) & AMBUSHED).to.equal(AMBUSHED);
+  });
+
+  it("surge: an FHE-random roll per seat per wave, the same for both of that seat's plays, published with the proof", async function () {
+    let surges = 0;
+    let rolls = 0;
+    for (let m = 0; m < 5; m++) {
+      const id = await ready();
+      for (let w = 0; w < 4; w++) {
+        await seal(id, w, 0, play(0, 1), play(1, 4));
+        await seal(id, w, 1, play(0, 1), play(4, 0));
+        const [, spots] = await publishWave(id, w);
+        const v = spots.map(Number);
+        expect(v[0] & SURGED).to.equal(v[1] & SURGED);
+        expect(v[2] & SURGED).to.equal(v[3] & SURGED);
+        surges += (v[0] & SURGED ? 1 : 0) + (v[2] & SURGED ? 1 : 0);
+        rolls += 2;
+      }
+    }
+    expect(rolls).to.equal(40);
+    expect(surges).to.be.greaterThan(0); // P(no surge in 40 rolls at 18.75%) < 0.03%
+    expect(surges).to.be.lessThan(rolls);
+  });
+
+  it("a wave closed on timeout sets no ambush for the seat that didn't seal", async function () {
+    const id = await ready();
+    const s0 = await state(id, 0);
+    const unitSlot = s0.hand.findIndex((c) => !SPELLS.includes(c));
+    await seal(id, 0, 0, play(unitSlot, 1), play(4, 0), 0);
+    await ethers.provider.send("evm_increaseTime", [181]);
+    await (await z.connect(outsider).closeWave(id)).wait();
+    const [, spots] = await publishWave(id, 0);
+    expect(Number(spots[0]) & AMBUSHED).to.equal(0);
   });
 
   it("rejects seal replays, wrong waves, forged and swapped signatures", async function () {
@@ -230,7 +309,10 @@ describe("MempireArena", function () {
     // The relayer swaps in its own ciphertexts under the AI's signature.
     const good = await sealArgs(id, 0, 1, play(0, 0), play(1, 0));
     const swap = await sealArgs(id, 0, 1, play(2, 0), play(3, 0));
-    await expect(z.connect(relayer).seal(good[0], good[1], good[2], swap[3], swap[4], swap[5], good[6], good[7])).to.be.revertedWithCustomError(z, "BadSig");
+    await expect(z.connect(relayer).seal(good[0], good[1], good[2], swap[3], swap[4], good[5], good[6])).to.be.revertedWithCustomError(z, "BadSig");
+    // ...or swaps only the ambush.
+    const swapTrap = await sealArgs(id, 0, 1, play(0, 0), play(1, 0), ai, 0);
+    await expect(z.connect(relayer).seal(good[0], good[1], good[2], [good[3][0], good[3][1], swapTrap[3][2]], swapTrap[4], good[5], good[6])).to.be.revertedWithCustomError(z, "BadSig");
     // An expired signature.
     const old = await sealArgs(id, 0, 1, 0, 0);
     await ethers.provider.send("evm_increaseTime", [601]);

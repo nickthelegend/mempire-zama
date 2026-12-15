@@ -1,14 +1,14 @@
 {
   "network": "sepolia",
   "chainId": 11155111,
-  "version": 2,
-  "MempireArena": "0x5aED373b7dac38Ffb780151472Bebc5d603E33Ae",
-  "MempireGems": "0xe60B23Ab11D42114Fb10B23875C72C5476183692",
+  "version": 3,
+  "MempireArena": "0x1A991AAA2706B38B24B678D65059132318eCCEfc",
+  "MempireGems": "0xa891Fd18d90FeFf80f5553e3CFaFe49789A5c49D",
   "relayer": "0x77e03E6cc5aaC150D8356dfD60Fc5f9b3FC657b7",
-  "deployTx": "0x5f3ba18fef9d9639b023b056c0b73e46fb4099afd10ffdb7d8ed4489faaafb54",
-  "gemsDeployTx": "0xf8435e0a31540b1facb850d4ee4a3bdb6c6dae234f8bd5320a0c8373c87c273d",
-  "setGemsTx": "0xcce36409710604505c4618466078665a645537a683da733f7f09b37be07af779",
-  "block": 12337025,
+  "deployTx": "0xabd992b3c45b3a0dd9636d2ee59820e51dbc9e9a762ec581468085afd8d9d4d5",
+  "gemsDeployTx": "0x27e7e941f4b58333185acf3db2e6cc12388691fe0828e2f50351a347d236fb80",
+  "setGemsTx": "0xbbe6f90ebc2f10b136ceb6538442380b24279ce802fd02478929e9efb29bb477",
+  "block": 12343025,
   "deployer": "0x77e03E6cc5aaC150D8356dfD60Fc5f9b3FC657b7",
-  "deployedAt": "2026-12-14T16:23:38.073Z"
+  "deployedAt": "2026-12-15T13:15:01.665Z"
 }

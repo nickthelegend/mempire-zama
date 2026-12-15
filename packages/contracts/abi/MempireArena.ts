@@ -412,6 +412,12 @@ export const mempireAbi = [
         "internalType": "bytes32",
         "name": "playB",
         "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes32",
+        "name": "trap",
+        "type": "bytes32"
       }
     ],
     "name": "Sealed",
@@ -594,6 +600,19 @@ export const mempireAbi = [
   },
   {
     "inputs": [],
+    "name": "AMBUSHED",
+    "outputs": [
+      {
+        "internalType": "uint8",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "DAILY_BASE",
     "outputs": [
       {
@@ -685,6 +704,19 @@ export const mempireAbi = [
   },
   {
     "inputs": [],
+    "name": "NO_TRAP",
+    "outputs": [
+      {
+        "internalType": "uint8",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "ROSTER_SIZE",
     "outputs": [
       {
@@ -712,6 +744,32 @@ export const mempireAbi = [
   {
     "inputs": [],
     "name": "SUDDEN_DEATH_WAVES",
+    "outputs": [
+      {
+        "internalType": "uint8",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "SURGED",
+    "outputs": [
+      {
+        "internalType": "uint8",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "SURGE_BELOW",
     "outputs": [
       {
         "internalType": "uint8",
@@ -1317,14 +1375,9 @@ export const mempireAbi = [
         "type": "uint8"
       },
       {
-        "internalType": "externalEuint8",
-        "name": "playA",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "externalEuint8",
-        "name": "playB",
-        "type": "bytes32"
+        "internalType": "externalEuint8[3]",
+        "name": "plays",
+        "type": "bytes32[3]"
       },
       {
         "internalType": "bytes",
@@ -1548,6 +1601,30 @@ export const mempireAbi = [
     "name": "submitDeck",
     "outputs": [],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "id",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint8",
+        "name": "seat",
+        "type": "uint8"
+      }
+    ],
+    "name": "trapOf",
+    "outputs": [
+      {
+        "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {

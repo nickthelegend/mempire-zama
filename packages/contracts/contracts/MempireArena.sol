@@ -21,6 +21,10 @@ import {MempireGems} from "./MempireGems.sol";
 ///         FHE-random amount of Gems (ERC-7984, encrypted balances).
 ///         v2: decks with a duplicate card are replaced by the starter deck under FHE (no reveal); a seat can opt a coach
 ///         into its hand's ACL; daily streak claims and a skin shop paid in encrypted Gems.
+///         v3 (fog of war): with its plays, each seat seals an encrypted AMBUSH on one enemy lane. The contract compares
+///         it with the enemy's encrypted plays under FHE: only "this unit walked into an ambush" is ever published, so a
+///         trap that misses is never revealed. Each wave also rolls an FHE-random SURGE per seat (18.75%), published with
+///         the wave's KMS proof. Both ride in the revealed spot byte: spot | ambushed << 3 | surge << 4.
 contract MempireArena is ZamaEthereumConfig, EIP712 {
     // ------------------------------------------------------------------ constants
 
@@ -48,7 +52,7 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     bytes32 internal constant DECK_TYPEHASH =
         keccak256("Deck(uint256 matchId,uint8 seat,bytes32 cardsHash,uint64 deadline)");
     bytes32 internal constant SEAL_TYPEHASH =
-        keccak256("Seal(uint256 matchId,uint8 wave,uint8 seat,bytes32 playA,bytes32 playB,uint64 deadline)");
+        keccak256("Seal(uint256 matchId,uint8 wave,uint8 seat,bytes32 playA,bytes32 playB,bytes32 trap,uint64 deadline)");
     bytes32 internal constant COACH_TYPEHASH =
         keccak256("Coach(uint256 matchId,uint8 seat,address coach,bool on,uint64 deadline)");
     bytes32 internal constant DAILY_TYPEHASH = keccak256("Daily(address player,uint32 day,uint64 deadline)");
@@ -62,6 +66,15 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     uint64 public constant DAILY_STEP = 5;
     uint16 public constant DAILY_MAX_BONUS_DAYS = 6;
     uint8 public constant SKINS = 3; // 1 neon, 2 golden, 3 frozen
+    /// @dev Ambush lanes: 0 left, 1 right, 2 centre; anything else is "no ambush". Unit spots 0-2 are the left lane,
+    ///      3-5 the right lane, 6-7 the centre. Spells fly over ambushes.
+    uint8 public constant NO_TRAP = 3;
+    uint8 public constant AMBUSHED = 8; // bit 3 of a revealed spot
+    uint8 public constant SURGED = 16; // bit 4 of a revealed spot
+    /// @dev Surge chance: an FHE-random 0..15 below 3 (18.75%).
+    uint8 public constant SURGE_BELOW = 3;
+    /// @dev Roster ids of the six spells (JPM BONK MEW CATS PEPE SILLY).
+    uint8[6] internal SPELLS = [16, 17, 24, 25, 26, 30];
 
     // ------------------------------------------------------------------ storage
 
@@ -88,6 +101,7 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         euint8[4] queue; // queue[0] is the next card
         euint8 playA;
         euint8 playB;
+        euint8 trap; // this wave's ambush lane (encrypted; only the seat can decrypt it)
     }
 
     struct Revealed {
@@ -124,7 +138,7 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     event DeckSubmitted(uint256 indexed matchId, uint8 seat, bytes32 cardsHash);
     event Dealt(uint256 indexed matchId, uint8 seat);
     event WaveOpened(uint256 indexed matchId, uint8 wave);
-    event Sealed(uint256 indexed matchId, uint8 wave, uint8 seat, bytes32 playA, bytes32 playB);
+    event Sealed(uint256 indexed matchId, uint8 wave, uint8 seat, bytes32 playA, bytes32 playB, bytes32 trap);
     event WaveResolved(uint256 indexed matchId, uint8 wave, bool timedOut);
     event WaveRevealed(uint256 indexed matchId, uint8 wave, uint8[4] cards, uint8[4] spots);
     event SuddenDeath(uint256 indexed matchId);
@@ -269,15 +283,15 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
 
     // ------------------------------------------------------------------ waves
 
-    /// @notice Seal a seat's two plays for the current wave, signed by the seat (EIP-712 `Seal`). A play byte is
-    ///         `slot | spot << 3`: slot 0-3 plays that hand slot, 4-7 plays nothing; spot 0-7 is where it lands.
-    ///         When both seats have sealed, the wave is resolved in this transaction.
+    /// @notice Seal a seat's two plays and its ambush for the current wave, signed by the seat (EIP-712 `Seal`). A play
+    ///         byte is `slot | spot << 3`: slot 0-3 plays that hand slot, 4-7 plays nothing; spot 0-7 is where it lands.
+    ///         The trap is an enemy lane (0 left, 1 right, 2 centre, 3+ none). When both seats have sealed, the wave is
+    ///         resolved in this transaction.
     function seal(
         uint256 id,
         uint8 wave,
         uint8 seat,
-        externalEuint8 playA,
-        externalEuint8 playB,
+        externalEuint8[3] calldata plays, // [playA, playB, trap]
         bytes calldata proof,
         uint64 deadline,
         bytes calldata sig
@@ -287,16 +301,20 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         if (wave != m.wave) revert BadWave();
         if (seat > 1) revert BadSeat();
         if (m.sealedBy[seat]) revert AlreadySealed();
-        bytes32 a = externalEuint8.unwrap(playA);
-        bytes32 b = externalEuint8.unwrap(playB);
-        _checkSig(m.seats[seat], keccak256(abi.encode(SEAL_TYPEHASH, id, wave, seat, a, b, deadline)), deadline, sig);
+        bytes32 a = externalEuint8.unwrap(plays[0]);
+        bytes32 b = externalEuint8.unwrap(plays[1]);
+        bytes32 t = externalEuint8.unwrap(plays[2]);
+        _checkSig(m.seats[seat], keccak256(abi.encode(SEAL_TYPEHASH, id, wave, seat, a, b, t, deadline)), deadline, sig);
         Hidden storage h = _hidden[id][seat];
-        h.playA = FHE.fromExternal(playA, proof);
-        h.playB = FHE.fromExternal(playB, proof);
+        h.playA = FHE.fromExternal(plays[0], proof);
+        h.playB = FHE.fromExternal(plays[1], proof);
+        h.trap = FHE.fromExternal(plays[2], proof);
         FHE.allowThis(h.playA);
         FHE.allowThis(h.playB);
+        FHE.allowThis(h.trap);
+        FHE.allow(h.trap, m.seats[seat]);
         m.sealedBy[seat] = true;
-        emit Sealed(id, wave, seat, a, b);
+        emit Sealed(id, wave, seat, a, b, t);
         if (m.sealedBy[0] && m.sealedBy[1]) _resolve(m, id, false);
     }
 
@@ -310,8 +328,10 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
                 Hidden storage h = _hidden[id][s];
                 h.playA = FHE.asEuint8(NO_PLAY);
                 h.playB = FHE.asEuint8(NO_PLAY);
+                h.trap = FHE.asEuint8(NO_TRAP);
                 FHE.allowThis(h.playA);
                 FHE.allowThis(h.playB);
+                FHE.allowThis(h.trap);
             }
         }
         _resolve(m, id, true);
@@ -340,12 +360,49 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
             p[s * 4 + 2] = cardB;
             p[s * 4 + 3] = spotB;
         }
+        _fogOfWar(id, p);
         for (uint8 i = 0; i < 8; i++) {
             FHE.allowThis(p[i]);
             FHE.makePubliclyDecryptable(p[i]);
         }
         m.phase = Phase.Revealing;
         emit WaveResolved(id, m.wave, timedOut);
+    }
+
+    /// @dev Fog of war, under FHE: each played unit is checked against the enemy's encrypted ambush lane, and each seat
+    ///      rolls an encrypted surge. Both fold into the spot byte (bits 3 and 4) before it is made public, so the only
+    ///      thing a trap ever reveals is a hit. A missed trap, the trap lane and the roll itself stay encrypted.
+    function _fogOfWar(uint256 id, euint8[8] storage p) internal {
+        euint8 zero = FHE.asEuint8(0);
+        euint8 ambushBit = FHE.asEuint8(AMBUSHED);
+        euint8 surgeBit = FHE.asEuint8(SURGED);
+        for (uint8 s = 0; s < 2; s++) {
+            euint8 enemyTrap = _hidden[id][1 - s].trap;
+            euint8 surge = FHE.select(FHE.lt(FHE.randEuint8(16), SURGE_BELOW), surgeBit, zero);
+            for (uint8 j = 0; j < 2; j++) {
+                euint8 card = p[s * 4 + j * 2];
+                euint8 spot = p[s * 4 + j * 2 + 1];
+                ebool hit = FHE.and(_isUnit(card), FHE.eq(_laneOf(spot), enemyTrap));
+                p[s * 4 + j * 2 + 1] = FHE.or(FHE.or(spot, FHE.select(hit, ambushBit, zero)), surge);
+            }
+        }
+    }
+
+    /// @dev A real unit card: in the roster and not one of the six spells (NONE = no play is not a unit).
+    function _isUnit(euint8 card) internal returns (ebool) {
+        ebool spell = FHE.eq(card, SPELLS[0]);
+        for (uint8 i = 1; i < 6; i++) spell = FHE.or(spell, FHE.eq(card, SPELLS[i]));
+        return FHE.and(FHE.lt(card, ROSTER_SIZE), FHE.not(spell));
+    }
+
+    /// @dev Lane of a unit spot: 0-2 left (0), 3-5 right (1), 6-7 centre (2).
+    function _laneOf(euint8 spot) internal returns (euint8) {
+        return FHE.select(FHE.lt(spot, 3), FHE.asEuint8(0), FHE.select(FHE.lt(spot, 6), FHE.asEuint8(1), FHE.asEuint8(2)));
+    }
+
+    /// @notice A seat's encrypted ambush lane for the current/last wave (only that seat can decrypt it).
+    function trapOf(uint256 id, uint8 seat) external view returns (bytes32) {
+        return FHE.toBytes32(_hidden[id][seat].trap);
     }
 
     /// @dev One play under FHE. card = hand[slot] (NONE when slot >= 4); then the Clash Royale cycle: the played slot
