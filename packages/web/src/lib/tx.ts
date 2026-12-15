@@ -6,7 +6,7 @@ import { RPC_URL } from "./config.ts";
 import { publicClient } from "./fhe.ts";
 
 /** FHE-heavy calls get a fixed gas limit: a lagging RPC node's estimate can miss the seal that makes a call resolve the wave. */
-const GAS: Record<string, bigint> = { submitDeck: 18_000_000n, seal: 16_000_000n };
+const GAS: Record<string, bigint> = { submitDeck: 18_000_000n, seal: 18_000_000n, accept: 2_500_000n, dispute: 300_000n };
 
 /** Plain words for MempireArena's custom errors. */
 const WORDS: Record<string, string> = {
@@ -15,6 +15,7 @@ const WORDS: Record<string, string> = {
   AlreadySealed: "You already sealed this wave.",
   BadPhase: "Too late: this wave is closed.",
   BadWave: "That wave is over.",
+  NotLoser: "Only the losing seat signs a result off.",
 };
 
 /**
@@ -22,7 +23,7 @@ const WORDS: Record<string, string> = {
  * address, so nobody else (not the relay) can carry, replay or censor them; the relay only tops up your gas.
  * Simulates first so a revert comes back in plain words, then waits for the receipt.
  */
-export async function sendMove(account: LocalAccount, contract: Hex, functionName: "submitDeck" | "seal", args: readonly unknown[]): Promise<{ hash: Hex; block: bigint }> {
+export async function sendMove(account: LocalAccount, contract: Hex, functionName: "submitDeck" | "seal" | "accept" | "dispute", args: readonly unknown[]): Promise<{ hash: Hex; block: bigint }> {
   const wallet = createWalletClient({ account, chain: sepolia, transport: http(RPC_URL) });
   try {
     await publicClient.simulateContract({ address: contract, abi: mempireAbi, functionName, args, account } as never);
@@ -31,12 +32,12 @@ export async function sendMove(account: LocalAccount, contract: Hex, functionNam
     const name = rev instanceof ContractFunctionRevertedError ? rev.data?.errorName : undefined;
     if (name && WORDS[name]) throw Object.assign(new Error(WORDS[name]), { code: name });
     const msg = (e as { shortMessage?: string }).shortMessage ?? (e as Error).message;
-    if (/insufficient funds/i.test(msg)) throw new Error("Your player key is out of Sepolia gas. Start a new battle and the relay tops it up.");
+    if (/insufficient funds/i.test(msg)) throw new Error("Your player key is out of Sepolia gas. Open Home in a new tab and start a battle: the relay tops your key up, then come back here (this battle keeps running).");
     throw new Error(msg.split("\n")[0]);
   }
   const hash = await wallet.writeContract({ address: contract, abi: mempireAbi, functionName, args, gas: GAS[functionName] } as never);
   const rc = await publicClient.waitForTransactionReceipt({ hash, timeout: 180_000 });
-  if (rc.status !== "success") throw new Error(`Your ${functionName === "seal" ? "seal" : "deck"} reverted on-chain (${hash.slice(0, 10)}…)`);
+  if (rc.status !== "success") throw new Error(`Your ${functionName === "submitDeck" ? "deck" : functionName} reverted on-chain (${hash.slice(0, 10)}…)`);
   return { hash, block: rc.blockNumber };
 }
 

@@ -4,7 +4,7 @@ import { API } from "./config.ts";
 export type Seat = { address: Hex; name: string; bot: boolean };
 export type Wave = { cards: number[]; spots: number[] };
 export type Tx = { label: string; hash: Hex; gas?: string | number; at: number };
-export type Phase = "lobby" | "deck" | "dealing" | "sealing" | "revealing" | "settling" | "chest" | "over" | "error";
+export type Phase = "lobby" | "deck" | "dealing" | "sealing" | "revealing" | "settling" | "review" | "chest" | "over" | "error";
 export type Match = {
   id: string;
   phase: Phase;
@@ -17,6 +17,9 @@ export type Match = {
   deadline?: number;
   suddenDeath: boolean;
   result?: { winner: 0 | 1 | 2; crowns: [number, number]; finalHash: Hex };
+  /** v5: the relayer proposes the result; the losing seat signs it off (or disputes) from its own key. */
+  review?: { until: number; accepted: [boolean, boolean]; disputed?: boolean; finalized?: boolean };
+  voided?: boolean;
   chest?: { card: number; rarity: number };
   taunts: { wave: number; text: string }[];
   txs: Tx[];
@@ -68,7 +71,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   info: () => call<Info>("/api/info"),
   create: (address: Hex, name: string, mode: "ai" | "friend" = "ai") => call<Match>("/api/matches", { method: "POST", body: JSON.stringify({ address, name, mode }) }),
-  match: (id: string, address?: Hex) => call<Match>(`/api/matches/${id}${address ? `?address=${address}` : ""}`),
+  match: (id: string, address?: Hex, sig?: Hex) => call<Match>(`/api/matches/${id}${address ? `?address=${address}${sig ? `&sig=${sig}` : ""}` : ""}`),
   join: (id: string, address: Hex, name: string) => call<Match>(`/api/matches/${id}/join`, { method: "POST", body: JSON.stringify({ address, name }) }),
   emote: (id: string, address: Hex, emote: Emote) => call<Match>(`/api/matches/${id}/emote`, { method: "POST", body: JSON.stringify({ address, emote }) }),
   coach: (id: string, body: { address: Hex; on: boolean; deadline: string; sig: Hex }) => call<Match>(`/api/matches/${id}/coach`, { method: "POST", body: JSON.stringify(body) }),
@@ -79,5 +82,6 @@ export const api = {
   /** Tell the relay about a deck / seal you sent from your own key (it checks the receipt on-chain). */
   deck: (id: string, body: { address: Hex; hash: Hex }) => call<Match>(`/api/matches/${id}/deck`, { method: "POST", body: JSON.stringify(body) }),
   seal: (id: string, body: { address: Hex; hash: Hex }) => call<Match>(`/api/matches/${id}/seal`, { method: "POST", body: JSON.stringify(body) }),
+  review: (id: string, body: { address: Hex; hash: Hex }) => call<Match>(`/api/matches/${id}/review`, { method: "POST", body: JSON.stringify(body) }),
   stats: (addr: Hex) => call<Stats>(`/api/stats/${addr}`),
 };

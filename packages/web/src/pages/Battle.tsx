@@ -1,6 +1,6 @@
 import { forgetMatch } from "../lib/history";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Hex } from "viem";
+import type { Hex, LocalAccount } from "viem";
 import { Btn, Card, Ribbon } from "../components/kit.tsx";
 import { Confetti } from "../components/Confetti.tsx";
 import { CardSheet } from "../components/CardSheet.tsx";
@@ -23,7 +23,7 @@ import { MuteButton } from "../App.tsx";
 import { BattleScene, setViewInsets, type SpotRing } from "../three/BattleScene.tsx";
 import {
   AMBUSHED_BIT, FP, LANE_NAMES, NONE, seenFrom, NO_TRAP, Replayer, SPELL_SPOT_NAMES, SPOTS, SURGED_BIT, TOTAL_WAVES, UNIT_SPOT_NAMES,
-  WAVE_TICKS, crownsOf, laneOfSpot, playTick, replay, resultTick, spotToXY,
+  WAVE_TICKS, crownsOf, finalResult, laneOfSpot, playTick, replay, resultTick, spotToXY,
 } from "../sim/index.ts";
 
 /** Revealed waves play back at 2x: a 20 s wave of the engine takes 10 s on screen. */
@@ -49,19 +49,29 @@ const loadTraps = (id: string): Record<number, number> => {
 };
 const LANE_LABEL = ["Left", "Right", "Centre"];
 
-function usePoll(id: string, address: Hex) {
+/** What a seat signs to read its own coach tips (the relay serves them only to that key: they name cards in the hand). */
+const coachMessage = (matchId: string, address: string) => `Mempire: show my coach tips for match ${matchId} (${address.toLowerCase()})`;
+
+function usePoll(id: string, account: LocalAccount) {
+  const address = account.address;
+  const sigFor = useRef<{ matchId: string; sig: Hex } | null>(null);
   const [match, setMatch] = useState<Match | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [kick, setKick] = useState(0);
   const fails = useRef(0);
-  const fast = match && ["lobby", "dealing", "revealing", "settling", "chest", "deck"].includes(match.phase);
+  const fast = match && ["lobby", "dealing", "revealing", "settling", "review", "chest", "deck"].includes(match.phase);
   useEffect(() => {
     let on = true;
     let t: ReturnType<typeof setTimeout>;
     const tick = async () => {
       try {
-        const m = await api.match(id, address);
+        const mid = sigFor.current?.matchId;
+        const m = await api.match(id, address, sigFor.current?.sig);
         if (!on) return;
+        if (m.matchId && mid !== m.matchId && m.seats.some((s) => s.address.toLowerCase() === address.toLowerCase())) {
+          // A local signature with this player's key, once per match: proves to the relay the tips are being read by their owner.
+          sigFor.current = { matchId: m.matchId, sig: await account.signMessage({ message: coachMessage(m.matchId, address) }) };
+        }
         setMatch(m);
         fails.current = 0;
         setErr(null);
@@ -94,7 +104,7 @@ function usePoll(id: string, address: Hex) {
 export function Battle({ id }: { id: string }) {
   const me = player();
   useState(() => applyEquippedSkin()); // before the arena mounts: textures are painted once per mount
-  const { match, setMatch, err: pollErr, retry: pollRetry } = usePoll(id, me.address);
+  const { match, setMatch, err: pollErr, retry: pollRetry } = usePoll(id, me);
   const [info, setInfo] = useState<Info | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   useEffect(() => {
@@ -108,7 +118,7 @@ export function Battle({ id }: { id: string }) {
   const rep = useMemo(() => (match ? new Replayer(match.seed) : null), [match?.seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState({ tick: 0, crowns: [0, 0] as number[], playing: false });
   const revealed = match?.waves.length ?? 0;
-  const over = !!match && (["settling", "chest", "over"].includes(match.phase) || (match.phase === "error" && !!match.result));
+  const over = !!match && (["settling", "review", "chest", "over"].includes(match.phase) || (match.phase === "error" && !!match.result));
   const target = over ? resultTick(revealed) : revealed * WAVE_TICKS;
   useEffect(() => {
     useBattleArena.setState({ perspective: mySeat });
@@ -615,6 +625,7 @@ export function Battle({ id }: { id: string }) {
     : match.phase === "sealing" ? (spectator ? (match.sealed[0] && match.sealed[1] ? "Both sealed" : "Players choosing") : mySealed ? (match.sealed[1 - mySeat] ? "Both sealed" : "Their move") : handReady ? "Your move" : "Dealing hand")
     : match.phase === "revealing" ? "Revealing"
     : match.phase === "settling" ? "Settling"
+    : match.phase === "review" ? "Review"
     : match.phase === "chest" ? "Chest"
     : match.phase === "error" ? "Error" : "Battle over";
 
@@ -625,7 +636,7 @@ export function Battle({ id }: { id: string }) {
       <div className="field">
         <BattleScene perspective={mySeat} placing={sel !== null} marker={null} onPlace={place} spots={spots} />
         {view.playing ? <div className="playbar"><i style={{ width: `${((view.tick % WAVE_TICKS) / WAVE_TICKS) * 100}%` }} /></div> : null}
-        {taunt && strip === null && !["settling", "chest", "over"].includes(match.phase) ? <p className="bubble" key={taunt.text}>{taunt.text}</p> : null}
+        {taunt && strip === null && !["settling", "review", "chest", "over"].includes(match.phase) ? <p className="bubble" key={taunt.text}>{taunt.text}</p> : null}
         {sel !== null && hand && !tut ? (
           <div className="hint">Tap a glowing spot to drop <b>${ROSTER[hand.cards[sel]].ticker}</b></div>
         ) : sel === null && canPick && picks.length === 0 && match.wave === 0 && !tut ? (
@@ -722,9 +733,27 @@ export function Battle({ id }: { id: string }) {
 
       <footer className="tray" ref={trayRef}>
         {match.phase === "deck" || match.phase === "dealing" ? (
-          <DeckSealing step={deckStep} phase={match.phase} onRetry={sealDeck} />
+          <>
+            <DeckSealing step={deckStep} phase={match.phase} onRetry={sealDeck} />
+            {match.phase === "deck" && seat >= 0 && match.decked?.[mySeat] && !match.decked?.[1 - mySeat] ? (
+              <p className="note small" role="status">
+                Waiting for {foe?.name || "your friend"}'s deck{match.deadline ? ` · ${Math.max(0, Math.ceil((match.deadline - now) / 60000))} min before the battle is voided (nothing paid)` : ""}
+              </p>
+            ) : null}
+          </>
+        ) : match.voided ? (
+          <div className="trayerr">
+            <p className="err">This battle was voided on-chain: {match.decked?.[0] && match.decked?.[1] ? "nobody settled it in time" : "a deck never arrived"}. Nothing was paid.</p>
+            <Btn label="HOME" tone="blue" size="sm" onClick={() => go("/")} />
+          </div>
         ) : match.phase === "error" ? (
-          <p className="err">{match.error ?? "The relay hit an error."}</p>
+          <div className="trayerr">
+            <p className="err">{match.error ?? "The relay hit an error."}</p>
+            <div className="row">
+              <Btn label="TRY AGAIN" tone="blue" size="sm" onClick={pollRetry} />
+              <Btn label="HOME" tone="ghost" size="sm" onClick={() => go("/")} />
+            </div>
+          </div>
         ) : over ? (
           <div className="trayover">
             <span className="dim small">{view.playing ? "Final wave in play…" : "Battle settled on Sepolia"}</span>
@@ -817,7 +846,7 @@ export function Battle({ id }: { id: string }) {
       ) : null}
       {info2 !== null ? <CardSheet id={info2} onClose={() => setInfo2(null)} /> : null}
       {receipts ? <Receipts match={match} info={info} peek={peek} onPeek={tryPeek} onClose={() => setReceipts(false)} /> : null}
-      {showResult && match.result ? <Result match={match} mySeat={mySeat} spectator={seat < 0} foe={foe?.name ?? "Them"} onReceipts={() => setReceipts(true)} /> : null}
+      {showResult && match.result ? <Result match={match} mySeat={mySeat} spectator={seat < 0} foe={foe?.name ?? "Them"} contract={info?.contract} onSent={setMatch} onReceipts={() => setReceipts(true)} /> : null}
     </div>
   );
 }
@@ -931,7 +960,63 @@ const spectatorRibbon = (name: string) => {
   return n.length + 5 <= 11 ? `${n} WINS` : n.length <= 11 ? n : "WINNER";
 };
 
-function Result({ match, mySeat, spectator, foe, onReceipts }: { match: Match; mySeat: 0 | 1; spectator: boolean; foe: string; onReceipts: () => void }) {
+/**
+ * v5 review: the relay only PROPOSES the result. This browser replays the public waves itself and compares the final hash;
+ * if this seat lost (or drew) and the hash matches, it signs the result off from the player's own key (accept). If the
+ * hash differs, the player can dispute: the contract then pays nothing. Only after the loser's sign-off (or 10 minutes
+ * with no dispute) are the winner's Gems minted and the chest rolled.
+ */
+function Review({ match, mySeat, spectator, contract, onSent }: { match: Match; mySeat: 0 | 1; spectator: boolean; contract?: Hex; onSent: (m: Match) => void }) {
+  const r = match.result!;
+  const mine = useMemo(() => finalResult(replay(match.seed, undefined, match.waves, resultTick(match.waves.length))), [match.seed, match.waves]);
+  const same = mine.hash.toLowerCase() === r.finalHash.toLowerCase();
+  const loser = !spectator && r.winner !== mySeat;
+  const rv = match.review;
+  const nameOf = (i: number) => match.seats[i]?.name || `Seat ${i}`;
+  const losers = r.winner === 2 ? [0, 1] : [1 - r.winner];
+  const [step, setStep] = useState<{ busy?: string; err?: string; hash?: Hex }>({});
+  const sent = useRef(false);
+  const send = useCallback(async (fn: "accept" | "dispute") => {
+    if (!contract || sent.current) return;
+    sent.current = true;
+    setStep({ busy: fn === "accept" ? "Signing the result off from your key…" : "Disputing from your key…" });
+    try {
+      const me = player();
+      const args = fn === "accept" ? [BigInt(match.matchId ?? match.id), mySeat] : [BigInt(match.matchId ?? match.id), mySeat, mine.hash];
+      const tx = await sendMove(me, contract, fn, args);
+      setStep({ hash: tx.hash });
+      onSent(await api.review(match.id, { address: me.address, hash: tx.hash }));
+    } catch (e) {
+      sent.current = false;
+      setStep({ err: (e as Error).message });
+    }
+  }, [contract, match.id, match.matchId, mySeat, mine.hash, onSent]);
+  // A loss whose replay matches is signed off on its own: the player's browser did the checking.
+  useEffect(() => {
+    if (match.phase === "review" && loser && same && rv && !rv.accepted[mySeat]) void send("accept");
+  }, [match.phase, loser, same, rv, mySeat, send]);
+  const left = rv ? Math.max(0, Math.ceil((rv.until - Date.now()) / 60000)) : 0;
+  return (
+    <div className="review" aria-label="Result review">
+      <div className="rvrow ok"><i>1</i><span>Relay proposed: {r.winner === 2 ? "draw" : `${nameOf(r.winner)} wins`} <code>{r.finalHash.slice(0, 10)}…</code></span></div>
+      <div className={`rvrow ${same ? "ok" : "bad"}`}><i>2</i><span>{spectator ? "This browser" : "Your browser"} replayed {match.waves.length} waves: <code>{mine.hash.slice(0, 10)}…</code> {same ? "same hash" : "DIFFERENT hash"}</span></div>
+      <div className={`rvrow ${rv?.disputed ? "bad" : losers.every((s) => rv?.accepted[s]) || rv?.finalized ? "ok" : "wait"}`}>
+        <i>3</i>
+        <span>
+          {rv?.disputed ? "Disputed on-chain: no rewards, no stats"
+            : losers.every((s) => rv?.accepted[s]) ? `${losers.map(nameOf).join(" and ")} signed it off from their own key`
+            : rv?.finalized ? "No dispute in 10 minutes: finalised"
+            : step.busy ?? `Waiting for ${losers.filter((s) => !rv?.accepted[s]).map(nameOf).join(" and ")} to sign it off (or ${left} min)`}
+        </span>
+      </div>
+      {step.hash ? <a className="small" href={`https://sepolia.etherscan.io/tx/${step.hash}`} target="_blank" rel="noreferrer">Your sign-off on Etherscan ↗</a> : null}
+      {step.err ? <p className="err small">{step.err}</p> : null}
+      {match.phase === "review" && loser && !same && !rv?.accepted[mySeat] ? <Btn label="DISPUTE" tone="red" size="sm" onClick={() => void send("dispute")} /> : null}
+    </div>
+  );
+}
+
+function Result({ match, mySeat, spectator, foe, contract, onSent, onReceipts }: { match: Match; mySeat: 0 | 1; spectator: boolean; foe: string; contract?: Hex; onSent: (m: Match) => void; onReceipts: () => void }) {
   const r = match.result!;
   const won = !spectator && r.winner === mySeat;
   const nameOf = (i: number) => match.seats[i]?.name || `Seat ${i}`;
@@ -1004,10 +1089,11 @@ function Result({ match, mySeat, spectator, foe, onReceipts }: { match: Match; m
             <p className="dim small" style={{ margin: 0 }}>Crowns level, so it went to total tower health: {spectator ? `${nameOf(r.winner)}'s held up better.` : r.winner === mySeat ? "yours held up better." : "theirs held up better."}</p>
           ) : null}
           <div className="between"><span className="dim">Settled</span><button className="tag" onClick={onReceipts}>on Sepolia · {match.txs.length} tx{match.txs.length === 1 ? "" : "s"}</button></div>
-          {won ? (
+          {match.review || match.phase === "review" ? <Review match={match} mySeat={mySeat} spectator={spectator} contract={contract} onSent={onSent} /> : null}
+          {won && !match.review?.disputed ? (
             <div className="chestbox">
               {!chest ? (
-                <p className="dim small"><span className="spin" /> Rolling a fair chest with on-chain FHE randomness…</p>
+                <p className="dim small"><span className="spin" /> {match.phase === "review" ? `Your chest rolls once ${foe} signs the result off` : "Rolling a fair chest with on-chain FHE randomness…"}</p>
               ) : !opened ? (
                 <button className="chestbtn" onClick={() => { setOpened(true); sfx("chest", 0.8); buzz([30, 50, 90]); }}>
                   <img src={`/ui/chest_${tier}.webp`} alt="" />

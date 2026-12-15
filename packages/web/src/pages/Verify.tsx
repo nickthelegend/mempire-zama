@@ -24,6 +24,10 @@ type Chain = {
   crowns: [number, number];
   finalHash: Hex;
   chestCard: number;
+  /** v5: the losing seat's own sign-off, a dispute, or a timeout void. */
+  accepted: [boolean, boolean];
+  disputed: boolean;
+  voided: boolean;
 };
 
 const ZERO = `0x${"0".repeat(64)}`;
@@ -38,6 +42,7 @@ async function readChain(contract: Hex, id: bigint): Promise<Chain> {
   const m = (await publicClient.readContract({ address: contract, abi: mempireAbi, functionName: "getMatch", args: [id] })) as {
     seats: readonly [Hex, Hex]; phase: number; wave: number; waves: number; seed: number; winner: number;
     crowns0: number; crowns1: number; finalHash: Hex; chestCard: number;
+    accepted?: readonly [boolean, boolean]; disputed?: boolean; voided?: boolean;
   };
   if (m.seats[0] === "0x0000000000000000000000000000000000000000") throw new Error(`Battle #${id} doesn't exist on this contract.`);
   const settled = m.finalHash !== ZERO;
@@ -47,7 +52,8 @@ async function readChain(contract: Hex, id: bigint): Promise<Chain> {
     const [cards, spots] = (await publicClient.readContract({ address: contract, abi: mempireAbi, functionName: "waveOf", args: [id, w] })) as unknown as [readonly number[], readonly number[]];
     waves.push({ cards: [...cards], spots: [...spots] });
   }
-  return { contract, seats: m.seats, phase: m.phase, seed: Number(m.seed), waves, winner: m.winner, crowns: [m.crowns0, m.crowns1], finalHash: m.finalHash, chestCard: m.chestCard };
+  return { contract, seats: m.seats, phase: m.phase, seed: Number(m.seed), waves, winner: m.winner, crowns: [m.crowns0, m.crowns1], finalHash: m.finalHash, chestCard: m.chestCard,
+    accepted: [!!m.accepted?.[0], !!m.accepted?.[1]], disputed: !!m.disputed, voided: !!m.voided };
 }
 
 export function Verify({ id }: { id: string }) {
@@ -173,6 +179,16 @@ export function Verify({ id }: { id: string }) {
             {check.winner !== 2 && check.crowns[0] === check.crowns[1] ? <p className="dim small" style={{ margin: 0 }}>Crowns level → decided on tower health (replayed).</p> : null}
             <div className="vrow"><span>Replayed</span><span>{chain.waves.length} waves · {check.tick} ticks in {check.ms} ms</span></div>
             <div className="vrow"><span>State hash</span><span className="mono" title={chain.finalHash}>{compactHash(chain.finalHash)}</span></div>
+            <div className="vrow">
+              <span>Sign-off</span>
+              <span>
+                {chain.disputed ? "✗ disputed by the loser: nothing paid"
+                  : chain.voided ? "voided by timeout: nothing paid"
+                  : chain.phase === 7 ? "in review: the loser can still dispute"
+                  : chain.accepted[0] || chain.accepted[1] ? `✓ signed off by ${[0, 1].filter((s) => chain.accepted[s]).map((s) => seatName(s)).join(" and ")} (own key)`
+                  : chain.phase >= 5 ? "✓ finalised after the review window" : "—"}
+              </span>
+            </div>
             {settleTx ? <a className="linkbtn" style={{ margin: 0 }} href={txUrl(settleTx)} target="_blank" rel="noreferrer">Settled on Sepolia →</a> : null}
           </div>
         ) : (
