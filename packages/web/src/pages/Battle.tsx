@@ -253,9 +253,17 @@ export function Battle({ id }: { id: string }) {
     setHandErr(null);
     (async () => {
       try {
-        const h = await handHandles(info.contract, match.matchId ?? match.id, mySeat);
-        const r = await readMine(me, info.contract, [...h.hand, h.next]);
+        // The contract dedupes every deck, so a real hand plus its next card are 5 different cards. A repeat (seen as
+        // five card-0s) means the decryption answered before the coprocessor had the new values: read again.
+        let r = { values: [] as number[], ms: 0 };
+        for (let t = 0; t < 6; t++) {
+          const h = await handHandles(info.contract, match.matchId ?? match.id, mySeat);
+          r = await readMine(me, info.contract, [...h.hand, h.next]);
+          if (new Set(r.values).size === 5 || !on) break;
+          await new Promise((ok) => setTimeout(ok, 3000 + t * 2000));
+        }
         if (!on) return;
+        if (new Set(r.values).size !== 5) throw new Error("Your hand isn't readable yet: the FHE coprocessor is still working");
         setHand({ cards: r.values.slice(0, 4), next: r.values[4], ms: r.ms, wave: handWave });
         sfx("coin", 0.4);
       } catch (e) {
