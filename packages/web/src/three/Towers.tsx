@@ -6,6 +6,7 @@ import { look } from './skin';
 import { FP } from '../sim/fixed';
 import type { Tower } from '../sim/types';
 import { useArena as useMatch } from './arenaStore';
+import { vfx } from './vfx';
 
 /** Tower stone, from the arena skin (default: the original grey). */
 const stoneOf = () => look().stone;
@@ -28,6 +29,8 @@ export function TowerMesh({ index }: { index: number }) {
   const turret = useRef<THREE.Group>(null);
   const lastHp = useRef(Infinity);
   const shake = useRef(0);
+  // 0 = standing, climbs to 1 as a destroyed tower collapses into a rubble stump (it used to just vanish)
+  const fall = useRef(0);
 
   const sim0 = useMatch.getState().sim;
   const spec = useMemo(() => {
@@ -49,7 +52,29 @@ export function TowerMesh({ index }: { index: number }) {
     const t: Tower = sim.towers[index];
     const pct = Math.max(0, t.hp / t.maxHp);
 
-    group.current.visible = t.hp > 0;
+    if (t.hp <= 0) {
+      if (fall.current === 0) {
+        const x = t.x / FP, z = t.y / FP;
+        vfx.shockwave(x, z, '#ffd04a', t.kind === 'king' ? 3 : 2.2);
+        vfx.impact(x, 1.2, z, 0, 0, '#ffd04a', 2.2);
+        fall.current = 0.001;
+      }
+      fall.current = Math.min(1, fall.current + dt * 1.8);
+      const e = 1 - (1 - fall.current) ** 3;
+      group.current.scale.set(1 + e * 0.12, 1 - e * 0.72, 1 + e * 0.12);
+      group.current.rotation.z = Math.sin(fall.current * 22) * (1 - e) * 0.06;
+      if (barGroup.current) barGroup.current.visible = false;
+      if (turret.current) turret.current.visible = false;
+      return;
+    }
+    if (fall.current) {
+      // a replay rewound past the kill: stand back up
+      fall.current = 0;
+      group.current.scale.set(1, 1, 1);
+      if (barGroup.current) barGroup.current.visible = true;
+      if (turret.current) turret.current.visible = true;
+    }
+    group.current.visible = true;
     if (barFill.current) barFill.current.scale.x = Math.max(0.001, pct);
     if (barMat.current) {
       // green while healthy, red when hurt — gold is money, never damage

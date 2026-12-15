@@ -19,7 +19,7 @@ import { buzz, music, sfx } from "../lib/sfx.ts";
 import { MuteButton } from "../App.tsx";
 import { BattleScene, type SpotRing } from "../three/BattleScene.tsx";
 import {
-  AMBUSHED_BIT, FP, LANE_NAMES, NONE, NO_TRAP, Replayer, SPELL_SPOT_NAMES, SPOTS, SURGED_BIT, TOTAL_WAVES, UNIT_SPOT_NAMES,
+  AMBUSHED_BIT, FP, LANE_NAMES, NONE, seenFrom, NO_TRAP, Replayer, SPELL_SPOT_NAMES, SPOTS, SURGED_BIT, TOTAL_WAVES, UNIT_SPOT_NAMES,
   WAVE_TICKS, crownsOf, laneOfSpot, playTick, replay, resultTick, spotToXY,
 } from "../sim/index.ts";
 
@@ -31,7 +31,9 @@ type Pick = { slot: number; spot: number };
 type Hand = { cards: number[]; next: number; ms: number; wave: number };
 type Info = { contract: Hex; relayer: Hex; ai: Hex; coach?: Hex };
 
-const spotName = (card: number, spot: number) => (ROSTER[card]?.archetype === SPELL ? SPELL_SPOT_NAMES : UNIT_SPOT_NAMES)[spot % SPOTS];
+/** Names are in world x; seenFrom turns them into this player's left and right. */
+const spotName = (card: number, spot: number, seat: 0 | 1) => seenFrom(seat, (ROSTER[card]?.archetype === SPELL ? SPELL_SPOT_NAMES : UNIT_SPOT_NAMES)[spot % SPOTS]);
+const laneName = (lane: number, seat: 0 | 1) => seenFrom(seat, LANE_NAMES[lane]);
 const costOf = (card: number) => ARCHETYPE_COST[ROSTER[card].archetype];
 /** Your ambush per wave lives only in this browser (and, encrypted, on-chain under your key). */
 const trapKey = (id: string) => `mempire.traps.${id}`;
@@ -504,11 +506,12 @@ export function Battle({ id }: { id: string }) {
   const waveNo = Math.min(match.wave, TOTAL_WAVES) + 1;
   const shownWave = Math.min(Math.floor(view.tick / WAVE_TICKS), 4);
   const taunt = [...match.taunts].reverse().find((t) => t.wave <= match.wave);
+  const handReady = !!hand && hand.wave === match.wave;
   const phaseLabel = view.playing
-    ? `Wave ${shownWave + 1} in play · 2×`
+    ? "In play · 2×"
     : match.phase === "deck" ? "Sealing decks"
     : match.phase === "dealing" ? "Shuffling under FHE"
-    : match.phase === "sealing" ? (mySealed ? (match.sealed[1 - mySeat] ? "Both sealed" : `Waiting for ${foe?.name ?? "them"}`) : "Pick your drops")
+    : match.phase === "sealing" ? (mySealed ? (match.sealed[1 - mySeat] ? "Both sealed" : `Waiting for ${foe?.name ?? "them"}`) : handReady || spectator ? "Pick your drops" : "Opening your hand")
     : match.phase === "revealing" ? "Decrypting the wave"
     : match.phase === "settling" ? "Settling on-chain"
     : match.phase === "chest" ? "Rolling your chest"
@@ -519,8 +522,8 @@ export function Battle({ id }: { id: string }) {
       <header className="bhud">
         <button className="round" onClick={() => go("/")} aria-label="Leave the arena">✕</button>
         <div className="wavepill">
-          <b>{match.phase === "deck" || match.phase === "dealing" ? "SETUP" : match.suddenDeath && match.wave >= TOTAL_WAVES ? "SUDDEN DEATH" : `WAVE ${waveNo > TOTAL_WAVES ? TOTAL_WAVES : waveNo}/${TOTAL_WAVES}`}</b>
-          <span>{phaseLabel}{match.phase === "sealing" && match.deadline && !view.playing && !(match.sealed?.[0] && match.sealed?.[1]) ? ` · ${Math.max(0, Math.ceil((match.deadline - now) / 1000))}s` : ""}</span>
+          <b>{match.phase === "deck" || match.phase === "dealing" ? "SETUP" : view.playing ? (shownWave >= TOTAL_WAVES ? "SUDDEN DEATH" : `WAVE ${shownWave + 1}/${TOTAL_WAVES}`) : match.suddenDeath && match.wave >= TOTAL_WAVES ? "SUDDEN DEATH" : `WAVE ${waveNo > TOTAL_WAVES ? TOTAL_WAVES : waveNo}/${TOTAL_WAVES}`}</b>
+          <span>{phaseLabel}{match.phase === "sealing" && match.deadline && !view.playing && (handReady || mySealed) && !(match.sealed?.[0] && match.sealed?.[1]) ? ` · ${Math.max(0, Math.ceil((match.deadline - now) / 1000))}s` : ""}</span>
         </div>
         <div className="crownpill" aria-label={`Crowns: you ${view.crowns[mySeat]}, them ${view.crowns[1 - mySeat]}`}>
           <b className="blue">{view.crowns[mySeat]}</b>
@@ -536,7 +539,7 @@ export function Battle({ id }: { id: string }) {
           <b>{foe?.name ?? "Opponent"}</b>
           <span className={`seal ${match.sealed[1 - mySeat] ? "on" : ""}`}>{match.sealed[1 - mySeat] ? "🔒 sealed" : match.phase === "sealing" ? "thinking…" : ""}</span>
         </div>
-        {taunt ? <p className="bubble" key={taunt.text}>{taunt.text}</p> : null}
+        {taunt && !["settling", "chest", "over"].includes(match.phase) ? <p className="bubble" key={taunt.text}>{taunt.text}</p> : null}
       </div>
 
       <div className="field">
@@ -607,7 +610,7 @@ export function Battle({ id }: { id: string }) {
                     onClick={() => (longPressed.current ? undefined : choose(slot))}
                     disabled={card === null} aria-label={card !== null ? `${ROSTER[card].ticker}, costs ${costOf(card)}` : "sealed card"}>
                     <Card id={card} hidden={card === null} />
-                    {pk >= 0 && hand ? <span className="pk">{pk === 0 ? "A" : "B"} · {spotName(hand.cards[slot], picks[pk].spot)}</span> : null}
+                    {pk >= 0 && hand ? <span className="pk">{pk === 0 ? "A" : "B"} · {spotName(hand.cards[slot], picks[pk].spot, mySeat)}</span> : null}
                   </button>
                 );
               })}
@@ -616,26 +619,27 @@ export function Battle({ id }: { id: string }) {
                 <Card id={hand && hand.wave === match.wave ? hand.next : null} cost={false} />
               </div>
             </div>
-            {!mySealed ? (
-              <div className="ambush" role="radiogroup" aria-label="Ambush an enemy lane">
+            {/* always laid out (hidden once sealed) so the tray keeps its height and the arena camera doesn't re-fit */}
+            {match.phase === "sealing" || match.phase === "revealing" || view.playing ? (
+              <div className={`ambush ${mySealed || spectator ? "off" : ""}`} role="radiogroup" aria-label="Ambush an enemy lane" aria-hidden={mySealed || spectator}>
                 <span className="ambush-l"><img src="/ui/ambush.webp" alt="" width="26" height="26" /> AMBUSH <small>secret</small></span>
-                {[0, 2, 1].map((l) => (
-                  <button key={l} role="radio" aria-checked={trap === l} className={trap === l ? "on" : ""} disabled={!canPick}
+                {(mySeat === 0 ? [1, 2, 0] : [0, 2, 1]).map((l) => (
+                  <button key={l} role="radio" aria-checked={trap === l} className={trap === l ? "on" : ""} disabled={!canPick || mySealed}
                     onClick={() => {
                       setTrap(trap === l ? NO_TRAP : l);
                       sfx("click", 0.4);
                       buzz(8);
-                    }}>{LANE_LABEL[l]}</button>
+                    }}>{seenFrom(mySeat, LANE_LABEL[l])}</button>
                 ))}
               </div>
             ) : null}
             <div className="sealrow">
               {mySealed ? (
-                <div className="sealed-msg"><img src="/ui/stamp.webp" alt="" /> Sealed{sealing?.ms ? ` · encrypted in ${sealing.ms} ms` : ""}{(traps[match.wave] ?? NO_TRAP) < 3 ? ` · ambush ${LANE_NAMES[traps[match.wave]]}` : ""}. {match.sealed[1 - mySeat] ? "Revealing…" : `Waiting for ${foe?.name ?? "them"}…`}</div>
+                <div className="sealed-msg"><img src="/ui/stamp.webp" alt="" /> Sealed{sealing?.ms ? ` · encrypted in ${sealing.ms} ms` : ""}{(traps[match.wave] ?? NO_TRAP) < 3 ? ` · ambush ${laneName(traps[match.wave], mySeat)}` : ""}. {match.sealed[1 - mySeat] ? "Revealing…" : `Waiting for ${foe?.name ?? "them"}…`}</div>
               ) : (
                 <Btn
                   label={picks.length ? `SEAL ${picks.length} DROP${picks.length > 1 ? "S" : ""}` : "SEAL A PASS"}
-                  sub={hand && hand.wave === match.wave ? `wave ${waveNo} · ${trap < 3 ? `ambush ${LANE_NAMES[trap]} · ` : ""}hidden from them` : handErr ? "couldn't decrypt your hand" : "opening your hand…"}
+                  sub={hand && hand.wave === match.wave ? `wave ${waveNo} · ${trap < 3 ? `ambush ${laneName(trap, mySeat)} · ` : ""}hidden from them` : handErr ? "couldn't decrypt your hand" : "opening your hand…"}
                   busy={sealing?.busy}
                   disabled={!canPick}
                   onClick={seal}
@@ -668,7 +672,7 @@ export function Battle({ id }: { id: string }) {
         ) : null}
         <div className="trayfoot">
           <button className="linkbtn" onClick={tryPeek} disabled={peek?.busy || match.phase === "deck"}>{peek?.busy ? "Asking the KMS…" : <><img src="/ui/nopeek.webp" alt="" className="ico" /> Try to peek at their hand</>}</button>
-          <button className="linkbtn" onClick={() => setReceipts(true)}>🧾 {match.txs.length} txs</button>
+          <button className="linkbtn" onClick={() => setReceipts(true)}>🧾 {match.txs.length} tx{match.txs.length === 1 ? "" : "s"}</button>
         </div>
         {peek?.text ? <p className={peek.ok ? "err" : "note"}>{peek.text}</p> : null}
         {pollErr ? <p className="err">Connection: {pollErr}</p> : null}
@@ -701,13 +705,13 @@ function RevealStrip({ wave, index, mySeat, foe, myTrap }: { wave: { cards: numb
       <Card id={p.card} />
       {p.spot & AMBUSHED_BIT ? <span className="fx fx-amb"><img src="/ui/ambush-hit.webp" alt="" /> AMBUSHED</span> : null}
       {p.spot & SURGED_BIT ? <span className="fx fx-surge"><img src="/ui/surge.webp" alt="" /> SURGE</span> : null}
-      <figcaption>{spotName(p.card, p.spot)}</figcaption>
+      <figcaption>{spotName(p.card, p.spot, mySeat)}</figcaption>
     </figure>
   );
   const good = caught.length
-    ? `Your ${myTrap !== undefined && myTrap < 3 ? LANE_NAMES[myTrap] + " " : ""}ambush caught ${caught.map((p) => ROSTER[p.card].ticker).join(" + ")}: −45% HP`
+    ? `Your ${myTrap !== undefined && myTrap < 3 ? laneName(myTrap, mySeat) + " " : ""}ambush caught ${caught.map((p) => ROSTER[p.card].ticker).join(" + ")}: −45% HP`
     : myTrap !== undefined && myTrap < 3
-      ? `Your ${LANE_NAMES[myTrap]} ambush caught nobody, and stays encrypted`
+      ? `Your ${laneName(myTrap, mySeat)} ambush caught nobody, and stays encrypted`
       : null;
   const bad = hitMe.length ? `Ambushed! ${hitMe.map((p) => ROSTER[p.card].ticker).join(" + ")} walked into their trap: −45% HP` : null;
   return (
@@ -864,7 +868,7 @@ function Result({ match, mySeat, spectator, foe, onReceipts }: { match: Match; m
           {r.winner !== 2 && r.crowns[0] === r.crowns[1] ? (
             <p className="dim small" style={{ margin: 0 }}>Crowns level, so it went to total tower health: {spectator ? `${nameOf(r.winner)}'s held up better.` : r.winner === mySeat ? "yours held up better." : "theirs held up better."}</p>
           ) : null}
-          <div className="between"><span className="dim">Settled</span><button className="tag" onClick={onReceipts}>on Sepolia · {match.txs.length} txs</button></div>
+          <div className="between"><span className="dim">Settled</span><button className="tag" onClick={onReceipts}>on Sepolia · {match.txs.length} tx{match.txs.length === 1 ? "" : "s"}</button></div>
           {won ? (
             <div className="chestbox">
               {!chest ? (
