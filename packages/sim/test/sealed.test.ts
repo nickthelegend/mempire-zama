@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  Archetype, FP, NONE, ROSTER, Replayer, TOTAL_WAVES, WAVE_TICKS, crownsOf, elixirOf, finalResult, hashState,
+  Archetype, FP, NONE, ROSTER, Replayer, TOTAL_WAVES, WAVE_TICKS, crownsOf, elixirOf, finalResult, hashState, seenFrom, UNIT_SPOT_NAMES, LANE_NAMES,
   matchCardOf, playTick, replay, resultTick, spotToXY, type Wave,
 } from '../src/index';
 
@@ -125,4 +125,12 @@ test('fog of war: a surging spell hits harder; an ambush never touches spells', 
   const base = hit(0);
   assert.ok(hit(16) < base, 'surge spell deals more tower damage');
   assert.equal(hit(8), base, 'ambush never touches spells');
+});
+
+test('seenFrom: names sides as each seat sees them (seat 0 looks from the far end)', () => {
+  assert.equal(seenFrom(0, UNIT_SPOT_NAMES[2]), 'right bridge');
+  assert.equal(seenFrom(1, UNIT_SPOT_NAMES[2]), 'left bridge');
+  assert.equal(seenFrom(0, 'Left'), 'Right');
+  assert.equal(seenFrom(0, LANE_NAMES[2]), 'centre');
+  assert.equal(seenFrom(0, 'king'), 'king');
 });

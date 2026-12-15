@@ -87,6 +87,12 @@ export const fogOf = (spotByte: number) => ((spotByte & AMBUSHED_BIT) ? 1 : 0) |
 /** Ambush lanes: 0 left, 1 right, 2 centre, 3 none. Unit spots 0-2 left, 3-5 right, 6-7 centre. */
 export const NO_TRAP = 3;
 export const LANE_NAMES = ['left', 'right', 'centre'] as const;
+/**
+ * Spot and lane names are in world x ("left" = x 3.5). Seat 0's camera looks down the field from the low-z end, so on
+ * its screen world-left is on the right. Every name a player reads goes through this, so "left" means their left.
+ */
+export const seenFrom = (seat: 0 | 1, name: string): string =>
+  seat === 1 ? name : name.replace(/\b(left|right|Left|Right)\b/g, (m) => ({ left: 'right', right: 'left', Left: 'Right', Right: 'Left' })[m as 'left']);
 export const laneOfSpot = (spot: number) => ((spot & 7) < 3 ? 0 : (spot & 7) < 6 ? 1 : 2);
 
 /** The tick a wave's play lands on. */

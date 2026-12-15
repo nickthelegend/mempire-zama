@@ -19,7 +19,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import type { ZamaSDK } from "@zama-fhe/sdk";
 import {
   AI_DECKS, MAX_WAVES, NONE, ROSTER, TOTAL_WAVES, WAVE_TICKS, type Wave, crownsOf, finalResult, needsSuddenDeath, replay,
-  resultTick, SPELL_SPOT_NAMES, UNIT_SPOT_NAMES, Archetype, LANE_NAMES,
+  resultTick, SPELL_SPOT_NAMES, UNIT_SPOT_NAMES, Archetype, LANE_NAMES, seenFrom,
 } from "@mempire/sim";
 
 import { aiTrap, coachTip, decide, describePlays, taunt } from "./ai.ts";
@@ -194,7 +194,7 @@ export function createMatches() {
     const board = replay(it.m.seed, undefined, it.m.waves, wave * WAVE_TICKS);
     const plan = decide(board, 1, handIds);
     const trap = aiTrap(it.m.waves);
-    it.aiLog.push({ wave, hand: handIds, next: clear.get(next)!, plan: `${plan.why}; ambush ${LANE_NAMES[trap]} lane` });
+    it.aiLog.push({ wave, hand: handIds, next: clear.get(next)!, plan: `${plan.why}; ambush ${seenFrom(0, LANE_NAMES[trap])} lane (as the human sees it)` });
     const enc = await encryptU8s(relSdk, rel.address, [...plan.plays, trap]);
     const deadline = deadlineS();
     const sig = await ai.signTypedData({
@@ -240,7 +240,7 @@ export function createMatches() {
       const board = replay(it.m.seed, undefined, it.m.waves, wave * WAVE_TICKS);
       const plan = decide(board, seat, handIds);
       const plays = plan.picks.map((p) => ({ slot: p.slot, spot: p.spot }));
-      const spotName = (card: number, spot: number) => (ROSTER[card].archetype === Archetype.Spell ? SPELL_SPOT_NAMES : UNIT_SPOT_NAMES)[spot];
+      const spotName = (card: number, spot: number) => seenFrom(seat as 0 | 1, (ROSTER[card].archetype === Archetype.Spell ? SPELL_SPOT_NAMES : UNIT_SPOT_NAMES)[spot]); // the coached player's own left/right
       const pickText = plan.picks.map((p) => `${ROSTER[p.card].ticker} (slot ${p.slot + 1}) at ${spotName(p.card, p.spot)}`).join(", then ") || "save elixir this wave";
       const text = await coachTip({
         wave,

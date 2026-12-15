@@ -11,7 +11,7 @@ import { go, loadInfo } from "../lib/hooks.ts";
 import { ROSTER } from "../lib/roster.ts";
 import { BattleScene } from "../three/BattleScene.tsx";
 import {
-  NONE, Replayer, SPELL_SPOT_NAMES, UNIT_SPOT_NAMES, WAVE_TICKS, crownsOf, finalResult, replay, resultTick, type Wave,
+  NONE, Replayer, seenFrom, SPELL_SPOT_NAMES, UNIT_SPOT_NAMES, WAVE_TICKS, crownsOf, finalResult, replay, resultTick, type Wave,
 } from "../sim/index.ts";
 
 type Chain = {
@@ -55,6 +55,9 @@ export function Verify({ id }: { id: string }) {
   const [err, setErr] = useState<string | null>(null);
   const [ai, setAi] = useState<string | null>(null);
   const [settleTx, setSettleTx] = useState<Hex | null>(null);
+  // An RPC node can lag the relay by a few blocks: while the battle isn't settled yet, read the chain again every 4 s
+  // (up to 2 min) instead of telling someone who just watched it settle that it hasn't.
+  const [reads, setReads] = useState(0);
   useEffect(() => {
     // The settle tx hash is only in the relay's match log; the verdict above never depends on it.
     let on = true;
@@ -71,16 +74,22 @@ export function Verify({ id }: { id: string }) {
   }, [id]);
   useEffect(() => {
     let on = true;
+    let t: ReturnType<typeof setTimeout> | undefined;
     loadInfo()
       .then((i) => {
         if (on) setAi(i.ai.toLowerCase());
         return readChain(i.contract, BigInt(id));
       })
-      .then((c) => on && setChain(c), (e: Error & { shortMessage?: string }) => on && setErr(e.shortMessage ?? e.message));
+      .then((c) => {
+        if (!on) return;
+        setChain(c);
+        if (c.finalHash === ZERO && reads < 30) t = setTimeout(() => setReads((r) => r + 1), 4000);
+      }, (e: Error & { shortMessage?: string }) => on && setErr(e.shortMessage ?? e.message));
     return () => {
       on = false;
+      clearTimeout(t);
     };
-  }, [id]);
+  }, [id, reads]);
 
   const check = useMemo(() => {
     if (!chain || chain.finalHash === ZERO) return null;
@@ -144,9 +153,10 @@ export function Verify({ id }: { id: string }) {
   const meAddr = player().address.toLowerCase();
   const seatName = (i: number) => {
     const a = chain.seats[i]?.toLowerCase();
-    return a === ai ? "Mempire AI" : a === meAddr ? `seat ${i} (you)` : `seat ${i}`;
+    return a === ai ? "Mempire AI" : a === meAddr ? "You" : `${chain.seats[i].slice(0, 6)}…${chain.seats[i].slice(-4)}`;
   };
-  const name = (card: number, spot: number) => (ROSTER[card]?.archetype === 5 ? SPELL_SPOT_NAMES : UNIT_SPOT_NAMES)[spot % 8];
+  // the replay below is drawn from seat 0's end, so sides are named as seat 0 sees them
+  const name = (card: number, spot: number) => seenFrom(0, (ROSTER[card]?.archetype === 5 ? SPELL_SPOT_NAMES : UNIT_SPOT_NAMES)[spot % 8]);
   return (
     <div className="stack">
       <h2 className="h">Verify battle #{id}</h2>
@@ -166,7 +176,7 @@ export function Verify({ id }: { id: string }) {
             {settleTx ? <a className="linkbtn" style={{ margin: 0 }} href={txUrl(settleTx)} target="_blank" rel="noreferrer">Settled on Sepolia →</a> : null}
           </div>
         ) : (
-          <p className="note">Not settled yet: {chain.waves.length} wave{chain.waves.length === 1 ? "" : "s"} revealed so far.</p>
+          <p className="note">{reads < 30 ? <><span className="spin" /> Waiting for the settle on Sepolia: {chain.waves.length} wave{chain.waves.length === 1 ? "" : "s"} revealed so far. This page checks the chain again every few seconds.</> : <>Not settled yet: {chain.waves.length} wave{chain.waves.length === 1 ? "" : "s"} revealed so far.</>}</p>
         )}
       </Panel>
 
