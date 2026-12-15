@@ -463,7 +463,7 @@ export function createMatches() {
         m.phase = "settling";
         m.deadline = undefined;
         touch(it);
-        tx(it, final.winner < 2 ? "propose the result (nothing paid until the loser signs off)" : "propose a draw", await rel.write("settle", [id, final.winner, final.crowns[0], final.crowns[1], final.hash]));
+        tx(it, final.winner < 2 ? "propose the result (paid on the loser's sign-off, or after a 10-min dispute window)" : "propose a draw", await rel.write("settle", [id, final.winner, final.crowns[0], final.crowns[1], final.hash]));
         c = await getMatch(id);
       }
       const winner = Number(c.winner) as 0 | 1 | 2;
