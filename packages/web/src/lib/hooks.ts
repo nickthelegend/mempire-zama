@@ -1,3 +1,5 @@
+import { checkArena } from "./tx.ts";
+import { ARENA } from "./config.ts";
 import { useEffect, useState } from "react";
 import type { Hex } from "viem";
 import { type Info, type Stats, api } from "./api.ts";
@@ -20,7 +22,10 @@ export const go = (path: string) => {
 
 let infoP: Promise<Info> | null = null;
 export const loadInfo = () => {
-  infoP ??= api.info().catch((e) => {
+  infoP ??= api.info().then(async (i) => {
+    await checkArena(ARENA, i.contract, i.relayer);
+    return i;
+  }).catch((e) => {
     infoP = null;
     throw e;
   });

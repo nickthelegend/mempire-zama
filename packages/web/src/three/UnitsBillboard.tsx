@@ -67,7 +67,7 @@ const DROP_HEIGHT = 7;
 
 /** Height in world units, by archetype. Matches the rig path's readability. */
 const HEIGHT: Record<number, number> = {
-  0: 3.4, 1: 2.5, 2: 3.0, 3: 3.3, 4: 3.0, 5: 2.8,
+  0: 4.2, 1: 3.1, 2: 3.75, 3: 4.1, 4: 3.75, 5: 3.5,
 };
 
 /** Archetypes that hit at a distance, and so need a visible projectile. */

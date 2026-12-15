@@ -485,11 +485,11 @@ function SpotRings({ spots }: { spots: SpotRing[] }) {
     <group ref={root}>
       {spots.map((p, i) => (
         <group key={i} position={[p.x, 0.08, p.z]} rotation={[-Math.PI / 2, 0, 0]}>
-          <mesh geometry={ring} renderOrder={5}>
-            <meshBasicMaterial color={p.color} transparent opacity={p.strong ? 1 : 0.95} depthWrite={false} toneMapped={false} />
+          <mesh geometry={ring} renderOrder={901}>
+            <meshBasicMaterial color={p.color} transparent opacity={p.strong ? 1 : 0.95} depthWrite={false} depthTest={false} toneMapped={false} />
           </mesh>
-          <mesh geometry={disc} renderOrder={4}>
-            <meshBasicMaterial color={p.color} transparent opacity={p.strong ? 0.5 : 0.3} depthWrite={false} toneMapped={false} />
+          <mesh geometry={disc} renderOrder={900}>
+            <meshBasicMaterial color={p.color} transparent opacity={p.strong ? 0.5 : 0.4} depthWrite={false} depthTest={false} toneMapped={false} />
           </mesh>
         </group>
       ))}

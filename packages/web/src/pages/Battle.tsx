@@ -14,7 +14,8 @@ import { addrUrl, short, txUrl } from "../lib/config.ts";
 import { encryptU8s, readMine, tryRead } from "../lib/fhe.ts";
 import { go, loadInfo } from "../lib/hooks.ts";
 import { ARCHETYPE_COST, CHEST_RARITY, RARITY_TIER, ROSTER, STARTER_DECK } from "../lib/roster.ts";
-import { deadline as mkDeadline, playByte, signCoach, signDeck, signSeal } from "../lib/sign.ts";
+import { deadline as mkDeadline, playByte, signCoach } from "../lib/sign.ts";
+import { dealtOnChain, sendMove } from "../lib/tx.ts";
 import { buzz, music, sfx } from "../lib/sfx.ts";
 import { MuteButton } from "../App.tsx";
 import { BattleScene, setViewInsets, type SpotRing } from "../three/BattleScene.tsx";
@@ -99,7 +100,7 @@ export function Battle({ id }: { id: string }) {
   const rep = useMemo(() => (match ? new Replayer(match.seed) : null), [match?.seed]); // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState({ tick: 0, crowns: [0, 0] as number[], playing: false });
   const revealed = match?.waves.length ?? 0;
-  const over = !!match && ["settling", "chest", "over"].includes(match.phase);
+  const over = !!match && (["settling", "chest", "over"].includes(match.phase) || (match.phase === "error" && !!match.result));
   const target = over ? resultTick(revealed) : revealed * WAVE_TICKS;
   useEffect(() => {
     useBattleArena.setState({ perspective: mySeat });
@@ -108,9 +109,12 @@ export function Battle({ id }: { id: string }) {
   const firstPhase = useRef<string | null>(null);
   useEffect(() => {
     if (!rep || !match) return;
-    if (firstPhase.current === null) firstPhase.current = match.phase;
+    const first = firstPhase.current === null;
+    if (first) firstPhase.current = match.phase;
     rep.setWaves(match.waves);
-    if (firstPhase.current === "over" && rep.state.tick < target) rep.stepTo(target);
+    // Opening (or reloading) a battle mid-way: go straight to the current board, so the hand isn't locked while every
+    // earlier wave replays. An ended battle jumps to the final board.
+    if ((first || firstPhase.current === "over") && rep.state.tick < target) rep.stepTo(target);
     if (useBattleArena.getState().sim !== rep.state) useBattleArena.setState({ sim: rep.state });
   }, [rep, match, target]);
   useEffect(() => {
@@ -164,11 +168,17 @@ export function Battle({ id }: { id: string }) {
     setDeckStep({ step: 1 });
     try {
       const deck = loadDeck(STARTER_DECK);
-      const enc = await encryptU8s(me, info.contract, info.relayer, deck);
+      const chainMatch = match.matchId ?? match.id;
+      if (await dealtOnChain(info.contract, chainMatch, mySeat)) {
+        // Already sent (a reload or another tab): nothing to send again.
+        sessionStorage.setItem(`mempire.deck.${match.id}`, "1");
+        setDeckStep({ step: 3 });
+        return;
+      }
+      const enc = await encryptU8s(me, info.contract, deck);
       setDeckStep({ step: 2, ms: enc.ms });
-      const d = mkDeadline();
-      const sig = await signDeck(me, info.contract, BigInt(match.matchId ?? match.id), mySeat, enc.handles, d);
-      const m = await api.deck(match.id, { address: me.address, handles: enc.handles, proof: enc.proof, deadline: d.toString(), sig });
+      const sent = await sendMove(me, info.contract, "submitDeck", [BigInt(chainMatch), mySeat, enc.handles, enc.proof]);
+      const m = await api.deck(match.id, { address: me.address, hash: sent.hash });
       sessionStorage.setItem(`mempire.deck.${match.id}`, "1");
       setMatch(m);
       setDeckStep({ step: 3, ms: enc.ms });
@@ -184,6 +194,7 @@ export function Battle({ id }: { id: string }) {
   // ── your hand: user-decrypted with your key, nobody else's ─────────────────────────────────────────────────────────
   const [hand, setHand] = useState<Hand | null>(null);
   const [handErr, setHandErr] = useState<string | null>(null);
+  const [handTry, setHandTry] = useState(0);
   const handWave = match && ["sealing", "revealing"].includes(match.phase) ? match.wave : null;
   useEffect(() => {
     if (handWave === null || !info || !match || seat < 0) return;
@@ -205,12 +216,17 @@ export function Battle({ id }: { id: string }) {
     return () => {
       on = false;
     };
-  }, [handWave, info, match?.phase, match?.id, seat, mySeat]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [handWave, info, match?.phase, match?.id, seat, mySeat, handTry]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
   // ── picks for this wave ────────────────────────────────────────────────────────────────────────────────────────────
   const [picks, setPicks] = useState<Pick[]>([]);
   const [sel, setSel] = useState<number | null>(null);
-  const [sealing, setSealing] = useState<{ ms?: number; err?: string; busy: boolean } | null>(null);
+  const [sealing, setSealing] = useState<{ ms?: number; err?: string; busy: boolean; step?: "sending" } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [trap, setTrap] = useState<number>(NO_TRAP);
   const [traps, setTraps] = useState<Record<number, number>>(() => loadTraps(id));
@@ -233,7 +249,13 @@ export function Battle({ id }: { id: string }) {
   }, [match?.seed, match?.wave, match?.phase, match?.waves.length, mySeat]); // eslint-disable-line react-hooks/exhaustive-deps
   const spent = picks.reduce((a, p) => a + (hand ? costOf(hand.cards[p.slot]) : 0), 0);
   const mySealed = !!match && match.sealed[mySeat];
-  const canPick = !!match && match.phase === "sealing" && !mySealed && !!hand && hand.wave === match.wave && !view.playing;
+  const timeUp = !!match?.deadline && now > match.deadline;
+  // When this wave's wait began (your seal), for the "usually ~30s" counter.
+  const [waitStart, setWaitStart] = useState<number | null>(null);
+  useEffect(() => {
+    setWaitStart(mySealed ? Date.now() : null);
+  }, [mySealed, match?.wave]);
+  const canPick = !!match && match.phase === "sealing" && !mySealed && !!hand && hand.wave === match.wave && !view.playing && !sealing?.busy && !timeUp;
 
   function choose(slot: number) {
     if (!canPick || !hand) return;
@@ -270,11 +292,12 @@ export function Battle({ id }: { id: string }) {
     try {
       const a = picks[0] ? playByte(picks[0].slot, picks[0].spot) : playByte(null, 0);
       const b = picks[1] ? playByte(picks[1].slot, picks[1].spot) : playByte(null, 0);
-      // Two drops and an ambush lane, encrypted together in the browser: one input proof, three ciphertexts.
-      const enc = await encryptU8s(me, info.contract, info.relayer, [a, b, trap]);
-      const d = mkDeadline();
-      const sig = await signSeal(me, info.contract, BigInt(match.matchId ?? match.id), match.wave, mySeat, enc.handles[0], enc.handles[1], enc.handles[2], d);
-      const m = await api.seal(match.id, { address: me.address, wave: match.wave, playA: enc.handles[0], playB: enc.handles[1], trap: enc.handles[2], proof: enc.proof, deadline: d.toString(), sig });
+      // Two drops and an ambush lane, encrypted together in the browser bound to YOUR address (one input proof, three
+      // ciphertexts), then sent from your own key: nobody else can carry or replay them.
+      const enc = await encryptU8s(me, info.contract, [a, b, trap]);
+      setSealing({ busy: true, ms: enc.ms, step: "sending" });
+      const sent = await sendMove(me, info.contract, "seal", [BigInt(match.matchId ?? match.id), match.wave, mySeat, [enc.handles[0], enc.handles[1], enc.handles[2]], enc.proof]);
+      const m = await api.seal(match.id, { address: me.address, hash: sent.hash }).catch(() => ({ ...match, sealed: (match.sealed.map((v, i) => (i === mySeat ? true : v)) as [boolean, boolean]) }));
       const nextTraps = { ...traps, [match.wave]: trap };
       setTraps(nextTraps);
       sessionStorage.setItem(trapKey(id), JSON.stringify(nextTraps));
@@ -296,7 +319,7 @@ export function Battle({ id }: { id: string }) {
       const arch = ROSTER[hand.cards[sel]].archetype;
       for (let s = 0; s < SPOTS; s++) {
         const p = spotToXY(mySeat, arch, s);
-        out.push({ x: p.x / FP, z: p.y / FP, color: arch === SPELL ? "#ff5c7a" : "#9b6cff" });
+        out.push({ x: p.x / FP, z: p.y / FP, color: arch === SPELL ? "#ff5c7a" : "#7cffb2" });
       }
     }
     for (const pk of picks) {
@@ -330,7 +353,7 @@ export function Battle({ id }: { id: string }) {
   // for the whole wave and hide the fight)
   useEffect(() => {
     if (strip === null) return;
-    const t = setTimeout(() => setStrip(null), 4600);
+    const t = setTimeout(() => setStrip(null), 3800);
     return () => clearTimeout(t);
   }, [strip]);
 
@@ -342,7 +365,14 @@ export function Battle({ id }: { id: string }) {
     try {
       const h = await handHandles(info.contract, match.matchId ?? match.id, 1 - mySeat);
       const r = await tryRead(me, info.contract, h.hand[0]);
-      setPeek(r.ok ? { busy: false, ok: true, text: `The KMS answered ${r.value}. That would be a bug.` } : { busy: false, ok: false, text: `Refused by the Zama KMS in ${r.ms} ms: ${r.code}. Their hand is granted to their key only.` });
+      const refusal = !r.ok && /not.?entitled|acl|not.?allowed|unauthori|forbidden|permission|denied|40[13]/i.test(`${r.code} ${r.message}`);
+      setPeek(
+        r.ok
+          ? { busy: false, ok: true, text: `The KMS answered ${r.value}. That would be a bug.` }
+          : refusal
+            ? { busy: false, ok: false, text: `Refused by the Zama KMS in ${r.ms} ms: ${r.code}. Their hand is granted to their key only.` }
+            : { busy: false, ok: false, text: `Couldn't reach the Zama KMS (${r.code}): ${r.message.slice(0, 120)}. Try again.` },
+      );
       sfx(r.ok ? "reward" : "error", 0.5);
     } catch (e) {
       setPeek({ busy: false, ok: false, text: (e as Error).message });
@@ -426,11 +456,6 @@ export function Battle({ id }: { id: string }) {
   }
   const press = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressed = useRef(false);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
   const [tut, setTut] = useState(() => {
     try {
       return localStorage.getItem("mempire.tutorial.v1") !== "done";
@@ -551,7 +576,7 @@ export function Battle({ id }: { id: string }) {
     : match.phase === "error" ? "Error" : "Battle over";
 
   return (
-    <div className="battle" ref={battleRef}>
+    <div className={`battle ${showResult && match.result ? "showresult" : ""}`} ref={battleRef}>
       {/* The arena fills the screen; the HUD and the hand float over it, and the camera
           frames the board in the space between them (measured, see the effect above). */}
       <div className="field">
@@ -562,7 +587,14 @@ export function Battle({ id }: { id: string }) {
           <div className="hint">Tap a glowing spot to drop <b>${ROSTER[hand.cards[sel]].ticker}</b></div>
         ) : null}
         {strip !== null && match.waves[strip] ? <RevealStrip wave={match.waves[strip]} index={strip} mySeat={mySeat} foe={foe?.name ?? "Them"} myTrap={traps[strip]} /> : null}
-        {match.phase === "revealing" && !view.playing ? <div className="decrypting"><i className="spin" /> Revealing wave {waveNo}…</div> : null}
+        {!view.playing && !spectator && ((match.phase === "sealing" && mySealed) || match.phase === "revealing") ? (
+          <div className="fhesteps" role="status">
+            <span className="done">✓ You sealed</span>
+            <span className={match.sealed[1 - mySeat] || match.phase === "revealing" ? "done" : "now"}>{match.sealed[1 - mySeat] || match.phase === "revealing" ? "✓" : <i className="spin" />} {foe?.bot ? "AI" : foe?.name ?? "Them"} sealed</span>
+            <span className={match.phase === "revealing" ? "now" : ""}>{match.phase === "revealing" ? <i className="spin" /> : "·"} FHE resolve + KMS reveal</span>
+            {waitStart ? <small>{Math.max(0, Math.round((now - waitStart) / 1000))}s · usually ~30s</small> : null}
+          </div>
+        ) : null}
         {toast ? <div className="btoast" role="status">{toast}</div> : null}
         {bubbles.map((b) => (
           <img key={b.key} className={`emobubble ${b.seat === mySeat ? "mine" : "theirs"}`} src={`/ui/${b.emote}.webp`} alt={b.emote} />
@@ -604,17 +636,17 @@ export function Battle({ id }: { id: string }) {
         <div className="sidebtns right">
           {foe?.bot && !spectator && !over ? (
             <button className={`fab ${match.coachOn ? "on" : ""}`} onClick={toggleCoach} disabled={coachBusy} aria-pressed={!!match.coachOn} aria-label={`AI coach ${match.coachOn ? "on" : "off"}`}>
-              {coachBusy ? <span className="spin" /> : "🧠"}
+              {coachBusy ? <span className="spin" /> : <img src="/ui/star.webp" alt="" />}
             </button>
           ) : null}
-          <button className="fab" onClick={() => setReceipts(true)} aria-label={`On-chain receipts, ${match.txs.length} transactions`}>🧾{match.txs.length ? <small>{match.txs.length}</small> : null}</button>
+          <button className="fab" onClick={() => setReceipts(true)} aria-label={`On-chain receipts, ${match.txs.length} transactions`}><img src="/ui/blink.webp" alt="" />{match.txs.length && !view.playing ? <small>{match.txs.length}</small> : null}</button>
         </div>
       </div>
 
       <header className="bhud" ref={hudRef}>
         <button className="round" onClick={() => go("/")} aria-label="Leave the arena">✕</button>
         <div className="foechip">
-          <img src="/ui/wave.webp" alt="" />
+          <img className="foeav" src="/ui/wave.webp" alt="" />
           <div>
             <b>{foe?.name ?? "Opponent"}</b>
             <span className={`seal ${match.sealed[1 - mySeat] ? "on" : ""}`}>{match.sealed[1 - mySeat] ? "🔒 sealed" : match.phase === "sealing" ? "thinking…" : " "}</span>
@@ -625,9 +657,9 @@ export function Battle({ id }: { id: string }) {
           <span>{phaseLabel}{match.phase === "sealing" && match.deadline && !view.playing && (handReady || mySealed) && !(match.sealed?.[0] && match.sealed?.[1]) ? ` · ${Math.max(0, Math.ceil((match.deadline - now) / 1000))}s` : ""}</span>
         </div>
         <div className="crownpill" aria-label={`Crowns: you ${view.crowns[mySeat]}, them ${view.crowns[1 - mySeat]}`}>
-          <b className="blue">{view.crowns[mySeat]}</b>
+          <b className="blue">{view.crowns[mySeat]}<small>YOU</small></b>
           <img src="/ui/crown.webp" alt="" />
-          <b className="red">{view.crowns[1 - mySeat]}</b>
+          <b className="red">{view.crowns[1 - mySeat]}<small>{foe?.bot ? "AI" : "THEM"}</small></b>
         </div>
         <MuteButton />
       </header>
@@ -643,7 +675,7 @@ export function Battle({ id }: { id: string }) {
           </div>
         ) : (
           <>
-            <div className="handrow">
+            <div className={`handrow ${view.playing || (!handReady && match.phase !== "sealing") ? "waiting" : ""}`} data-wait={view.playing ? "Next hand after this wave" : match.phase === "revealing" ? "Revealing the wave…" : ""}>
               <div className="next">
                 <span>NEXT</span>
                 <Card id={hand && hand.wave === match.wave ? hand.next : null} cost={false} />
@@ -682,8 +714,9 @@ export function Battle({ id }: { id: string }) {
             </div>
             <div className="actrow">
               {/* always laid out (hidden once sealed) so the dock keeps its height and the camera doesn't re-fit */}
-              <div className={`ambush ${mySealed || spectator ? "off" : ""}`} role="radiogroup" aria-label="Secret ambush on an enemy lane" aria-hidden={mySealed || spectator}>
-                <img className="ambush-ic" src="/ui/ambush.webp" alt="" title="Secret ambush" />
+              <div className={`ambush ${mySealed || spectator ? "off" : ""}`} role="radiogroup" aria-label="Secret trap on one of their lanes" aria-hidden={mySealed || spectator}>
+                <span className="ambush-cap">SECRET TRAP · their lane</span>
+                <img className="ambush-ic" src="/ui/ambush.webp" alt="" />
                 {(mySeat === 0 ? [1, 2, 0] : [0, 2, 1]).map((l) => (
                   <button key={l} role="radio" aria-checked={trap === l} className={trap === l ? "on" : ""} disabled={!canPick || mySealed}
                     onClick={() => {
@@ -699,16 +732,18 @@ export function Battle({ id }: { id: string }) {
                 ) : (
                   <Btn
                     label={picks.length ? `SEAL ${picks.length}` : "PASS"}
-                    sub={hand && hand.wave === match.wave ? "hidden from them" : handErr ? "hand error" : "opening hand…"}
+                    tone={picks.length ? "gold" : "ghost"}
+                    sub={timeUp ? "time's up" : sealing?.step === "sending" ? "sending…" : hand && hand.wave === match.wave ? (match.deadline ? `${Math.max(0, Math.ceil((match.deadline - now) / 1000))}s left` : "hidden from them") : handErr ? "tap to retry" : "dealing…"}
                     busy={sealing?.busy}
-                    disabled={!canPick}
-                    onClick={seal}
+                    disabled={handErr ? false : !canPick}
+                    onClick={handErr && !hand ? () => setHandTry((n) => n + 1) : seal}
                   />
                 )}
               </div>
             </div>
-            {handErr ? <p className="err">Your hand: {handErr}</p> : null}
-            {sealing?.err ? <p className="err" role="alert">{sealing.err}</p> : null}
+            {handErr ? <p className="err">Couldn't open your hand yet ({handErr.slice(0, 90)}). Tap the button to retry.</p> : null}
+            {timeUp && !mySealed ? <p className="note">Time's up: you play nothing this wave.</p> : null}
+            {sealing?.err && !mySealed ? <p className="err" role="alert">{sealing.err}</p> : null}
           </>
         )}
         {pollErr ? <p className="err">Connection: {pollErr}</p> : null}
@@ -777,7 +812,7 @@ function DeckSealing({ step, phase, onRetry }: { step: { step: number; ms?: numb
   const s = phase === "dealing" ? 4 : step?.step ?? 0;
   const rows = [
     ["Encrypting your deck", step?.ms ? `${(step.ms / 1000).toFixed(1)} s` : ""],
-    ["Sending it sealed", ""],
+    ["Sending it from your key", ""],
     ["Shuffling under FHE", ""],
     ["Dealing your hand", ""],
   ];
@@ -934,13 +969,11 @@ function Result({ match, mySeat, spectator, foe, onReceipts }: { match: Match; m
             </div>
           ) : null}
         </div></div>
-        <div className="row" style={{ marginTop: 14 }}>
-          <Btn label="HOME" tone="ghost" onClick={() => go("/")} />
-          <Btn label="VERIFY" tone="blue" onClick={() => go(`/verify/${match.matchId ?? match.id}`)} />
-        </div>
-        <div className="row" style={{ marginTop: 10 }}>
-          {canRematch ? <Btn label="REMATCH" busy={again.busy} onClick={rematch} /> : null}
-          <Btn label="SHARE" tone="blue" onClick={share} />
+        {canRematch ? <div style={{ marginTop: 14 }}><Btn label="REMATCH" size="lg" icon="/ui/play.webp" busy={again.busy} onClick={rematch} /></div> : null}
+        <div className="row resrow" style={{ marginTop: 10 }}>
+          <Btn label="HOME" tone="ghost" size="sm" onClick={() => go("/")} />
+          <Btn label="VERIFY" tone="blue" size="sm" onClick={() => go(`/verify/${match.matchId ?? match.id}`)} />
+          <Btn label="SHARE" tone="blue" size="sm" onClick={share} />
         </div>
         {again.text ? <p className={again.err ? "err" : "note"} role="status" style={{ marginTop: 10 }}>{again.text}</p> : null}
       </div>

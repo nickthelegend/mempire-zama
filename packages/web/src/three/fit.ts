@@ -32,7 +32,7 @@ export interface FitResult {
 }
 
 const PITCH_MIN = 50;
-const PITCH_MAX = 70;
+const PITCH_MAX = 58;
 const SIDE_PAD = 0.02;
 const EDGE_PAD = 0.015;
 
@@ -46,8 +46,9 @@ const v = new THREE.Vector3();
  */
 function keyPoints(W: number, H: number): THREE.Vector3[] {
   return [
-    new THREE.Vector3(-0.9, 0, -0.9), new THREE.Vector3(W + 0.9, 0, -0.9),
-    new THREE.Vector3(-0.9, 0, H + 0.9), new THREE.Vector3(W + 0.9, 0, H + 0.9),
+    // The side rails may bleed off-screen (as in Clash Royale); the play field stays inside.
+    new THREE.Vector3(0.4, 0, -0.9), new THREE.Vector3(W - 0.4, 0, -0.9),
+    new THREE.Vector3(0.4, 0, H + 0.9), new THREE.Vector3(W - 0.4, 0, H + 0.9),
     new THREE.Vector3(W / 2, 5.2, H - 2.5),
     new THREE.Vector3(3.5, 4.2, H - 6.5), new THREE.Vector3(W - 3.5, 4.2, H - 6.5),
   ];

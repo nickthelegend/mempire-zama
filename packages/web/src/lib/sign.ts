@@ -1,37 +1,8 @@
-import { type Hex, type LocalAccount, concat, keccak256 } from "viem";
+import { type Hex, type LocalAccount } from "viem";
 import { sepolia } from "viem/chains";
-
-const TYPES = {
-  Deck: [
-    { name: "matchId", type: "uint256" },
-    { name: "seat", type: "uint8" },
-    { name: "cardsHash", type: "bytes32" },
-    { name: "deadline", type: "uint64" },
-  ],
-  Seal: [
-    { name: "matchId", type: "uint256" },
-    { name: "wave", type: "uint8" },
-    { name: "seat", type: "uint8" },
-    { name: "playA", type: "bytes32" },
-    { name: "playB", type: "bytes32" },
-    { name: "trap", type: "bytes32" },
-    { name: "deadline", type: "uint64" },
-  ],
-} as const;
 
 const domain = (contract: Hex) => ({ name: "Mempire", version: "1", chainId: sepolia.id, verifyingContract: contract }) as const;
 export const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 900);
-
-export const signDeck = (acc: LocalAccount, contract: Hex, matchId: bigint, seat: number, handles: Hex[], d: bigint) =>
-  acc.signTypedData!({
-    domain: domain(contract),
-    types: TYPES,
-    primaryType: "Deck",
-    message: { matchId, seat, cardsHash: keccak256(concat(handles)), deadline: d },
-  });
-
-export const signSeal = (acc: LocalAccount, contract: Hex, matchId: bigint, wave: number, seat: number, playA: Hex, playB: Hex, trap: Hex, d: bigint) =>
-  acc.signTypedData!({ domain: domain(contract), types: TYPES, primaryType: "Seal", message: { matchId, wave, seat, playA, playB, trap, deadline: d } });
 
 /** A play byte: hand slot in bits 0-2 (4+ = no play), drop spot in bits 3-5. */
 export const playByte = (slot: number | null, spot: number) => (slot === null ? 7 : (slot & 7) | ((spot & 7) << 3));

@@ -2,8 +2,9 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 
 /**
  * Your player key. It lives only in this browser (localStorage). It signs your deck and your sealed plays, and your
- * user-decryption permit: that permit is what lets the Zama KMS show YOUR hand to you and nobody else. It holds no
- * ETH; the Mempire relay submits your signed moves and pays the gas.
+ * user-decryption permit: that permit is what lets the Zama KMS show YOUR hand to you and nobody else. It sends your
+ * encrypted deck and seals itself (their input proofs are bound to this address); the relay tops it up with a little
+ * Sepolia ETH for gas when a battle starts.
  */
 const KEY = "mempire.player.v1";
 const PROFILE = "mempire.profile.v1";

@@ -76,9 +76,8 @@ export const api = {
   buy: (body: { address: Hex; skin: number; deadline: string; sig: Hex }) => call<{ tx?: Hex }>("/api/shop/buy", { method: "POST", body: JSON.stringify(body) }),
   leaderboard: () => call<{ rows: BoardRow[] }>("/api/leaderboard"),
   myMatches: (address: Hex) => call<{ rows: MyMatch[] }>(`/api/matches?address=${address}`),
-  deck: (id: string, body: { address: Hex; handles: Hex[]; proof: Hex; deadline: string; sig: Hex }) =>
-    call<Match>(`/api/matches/${id}/deck`, { method: "POST", body: JSON.stringify(body) }),
-  seal: (id: string, body: { address: Hex; wave: number; playA: Hex; playB: Hex; trap: Hex; proof: Hex; deadline: string; sig: Hex }) =>
-    call<Match>(`/api/matches/${id}/seal`, { method: "POST", body: JSON.stringify(body) }),
+  /** Tell the relay about a deck / seal you sent from your own key (it checks the receipt on-chain). */
+  deck: (id: string, body: { address: Hex; hash: Hex }) => call<Match>(`/api/matches/${id}/deck`, { method: "POST", body: JSON.stringify(body) }),
+  seal: (id: string, body: { address: Hex; hash: Hex }) => call<Match>(`/api/matches/${id}/seal`, { method: "POST", body: JSON.stringify(body) }),
   stats: (addr: Hex) => call<Stats>(`/api/stats/${addr}`),
 };

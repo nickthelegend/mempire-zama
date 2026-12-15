@@ -57,16 +57,16 @@ export async function readMine(account: LocalAccount, contract: Hex, handles: He
 }
 
 /**
- * Encrypt bytes in the browser. The input proof is bound to the relayer (it submits the tx); you sign the handles,
- * so the relayer can carry your ciphertexts but can't read or change them.
+ * Encrypt bytes in the browser, bound to (MempireArena, YOUR address): FHE.fromExternal accepts the proof only in a
+ * transaction you send yourself, so nobody can carry, replay or re-use your ciphertexts.
  */
-export async function encryptU8s(account: LocalAccount, contract: Hex, relayer: Hex, values: number[]) {
+export async function encryptU8s(account: LocalAccount, contract: Hex, values: number[]) {
   const sdk = await getSdk(account);
   const t0 = performance.now();
   const r = await sdk.encrypt({
     values: values.map((v) => ({ type: "euint8" as const, value: BigInt(v) })),
     contractAddress: contract,
-    userAddress: relayer,
+    userAddress: account.address,
   });
   return { handles: r.encryptedValues as Hex[], proof: r.inputProof as Hex, ms: Math.round(performance.now() - t0) };
 }

@@ -588,3 +588,50 @@ details.why p { margin: 0; line-height: 1.5; }
 .peekbox { display: grid; gap: 4px; margin-top: 6px; padding: 10px; border-radius: 14px; background: rgba(155,108,255,0.08); border: 1.5px solid rgba(155,108,255,0.3); }
 .peekbox p { margin: 0; }
 .peekbox .linkbtn { justify-self: start; margin: 0; }
+
+/* ── Judge round 1 fixes (Dec 15) ─────────────────────────────────────────────────────────── */
+/* the button gloss sat on top of the label and read as a strike-through */
+.btn .lbl, .btn .sub { position: relative; z-index: 1; }
+.btn.sm > span::after { height: 30%; }
+/* crowns: say whose is whose */
+.battle .crownpill b { display: grid; justify-items: center; line-height: 1; }
+.battle .crownpill b small { font: 800 7.5px var(--ui); letter-spacing: 0.08em; margin-top: 1px; }
+.battle .crownpill b.blue small { color: #8fc2ff; }
+.battle .crownpill b.red small { color: #ff9db0; }
+.battle .wavepill span { font-size: 10.5px; text-overflow: clip; }
+.foechip .foeav { border-radius: 50%; background: radial-gradient(circle at 50% 40%, #5a1730, #2a0a18); border: 2px solid #ff5c7a; padding: 1px; }
+.foechip .seal { font-size: 11.5px; }
+/* arena buttons: smaller, clay icons */
+.battle .fab { width: 40px; height: 40px; }
+.battle .fab img { width: 28px; height: 28px; }
+/* the trap row explains itself */
+.battle .ambush { position: relative; padding-top: 13px; }
+.ambush-cap { position: absolute; top: 0; left: 2px; font: 800 9px var(--ui); letter-spacing: 0.1em; color: #ff8fa3; white-space: nowrap; }
+.battle .ambush button { border-color: rgba(255, 92, 122, 0.7); background: rgba(255, 92, 122, 0.14); color: #ffe3e9; }
+.battle .sealbox { padding-top: 13px; }
+/* while a wave plays the hand is not dealt yet: say so instead of showing five padlocks */
+.battle .handrow { position: relative; }
+.battle .handrow.waiting > * { opacity: 0.35; filter: saturate(0.4); }
+.battle .handrow.waiting[data-wait]:not([data-wait=""])::after { content: attr(data-wait); position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 999px; background: rgba(9,22,48,0.94); border: 1.5px solid var(--gold); color: var(--gold-hi); font: 800 13px var(--ui); white-space: nowrap; z-index: 2; }
+/* reveal strip: one compact card over the river, not a panel over the enemy half */
+.battle .strip { top: calc(var(--free-top) + (100% - var(--free-top) - var(--free-bot)) * 0.5); transform: translateY(-50%); left: 14px; right: 14px; padding: 6px 8px 8px; border-radius: 16px; animation: stripIn 0.4s var(--spring) both; }
+@keyframes stripIn { from { opacity: 0; transform: translateY(-50%) scale(0.85); } to { opacity: 1; transform: translateY(-50%) scale(1); } }
+.battle .strip > b { font-size: 13px; letter-spacing: 0.06em; }
+.battle .strip figure { width: 38px; }
+.battle .strip figcaption { font-size: 9.5px; }
+.battle .strip .who { font-size: 11px; margin-bottom: 2px; }
+.battle .strip-fx { font-size: 11px; margin-top: 3px; line-height: 1.25; }
+.battle .strip-fx img { width: 14px; height: 14px; vertical-align: -3px; }
+/* result: nothing of the HUD or dock ghosting through the scrim; rematch is the hero */
+.battle.showresult .bhud, .battle.showresult .tray, .battle.showresult .sidebtns { visibility: hidden; }
+.resrow { gap: 8px; }
+/* the wait after sealing: what the chain and the KMS are doing, not a bare spinner */
+.fhesteps { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--free-top) + (100% - var(--free-top) - var(--free-bot)) * 0.42); z-index: 4; display: grid; gap: 5px; padding: 10px 14px; border-radius: 14px; background: rgba(9,22,48,0.92); border: 1.5px solid var(--purple); font: 700 12.5px var(--ui); width: max-content; max-width: 88%; }
+.fhesteps span { display: flex; align-items: center; gap: 7px; color: var(--dim, #9aa6c8); }
+.fhesteps span.done { color: #7cffb2; }
+.fhesteps span.now { color: #fff; }
+.fhesteps .spin { width: 12px; height: 12px; }
+.fhesteps small { font-weight: 600; font-size: 10.5px; opacity: 0.75; }
+.board li { grid-template-rows: auto; padding: 10px 12px; }
+.board .rank { grid-row: auto; }
+.board .bw small { font-size: 11px; white-space: nowrap; }

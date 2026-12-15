@@ -169,11 +169,12 @@ export function paintSkin(name: string, ctx: CanvasRenderingContext2D, w: number
     const half = w / 2;
     if (skin === 'neon') {
       // The glowing grid: magenta and cyan edges around every tile.
-      ctx.lineWidth = 6;
+      // Thin and soft: the grid is a floor, not the thing to look at (units and towers are).
+      ctx.lineWidth = 2.5;
       for (let sy = 0; sy < 2; sy++) {
         for (let sx = 0; sx < 2; sx++) {
-          ctx.strokeStyle = (sx + sy) % 2 ? '#3ee6ff' : '#ff4fd8';
-          ctx.strokeRect(sx * half + 3, sy * half + 3, half - 6, half - 6);
+          ctx.strokeStyle = (sx + sy) % 2 ? 'rgba(62,230,255,0.38)' : 'rgba(255,79,216,0.38)';
+          ctx.strokeRect(sx * half + 1.25, sy * half + 1.25, half - 2.5, half - 2.5);
         }
       }
     } else if (skin === 'frozen') {
