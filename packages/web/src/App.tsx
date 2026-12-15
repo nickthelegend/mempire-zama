@@ -12,6 +12,7 @@ import { go, useHash, useStats } from "./lib/hooks.ts";
 import { isMuted, onMuted, setMuted } from "./lib/sfx.ts";
 import { Chip } from "./components/kit.tsx";
 import { useShownGems } from "./lib/gems.ts";
+import { PrimerHost } from "./components/Primer.tsx";
 
 const TABS = [
   { path: "/", label: "Home", icon: "/ui/nav-home.webp" },
@@ -32,6 +33,7 @@ export default function App() {
         <div className="phone battlephone">
           <Battle key={battle[1]} id={battle[1]} />
         </div>
+        <PrimerHost />
       </div>
     );
   }
@@ -51,6 +53,7 @@ export default function App() {
           ))}
         </nav>
       </div>
+      <PrimerHost />
     </div>
   );
 }

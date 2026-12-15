@@ -6,6 +6,7 @@ import { loadDeck, loadProfile, player, saveProfile } from "../lib/burner.ts";
 import { addrUrl, short } from "../lib/config.ts";
 import { go, useInfo, useStats } from "../lib/hooks.ts";
 import { playedMatches } from "../lib/history.ts";
+import { openPrimer, primerSeen } from "../components/Primer.tsx";
 import { ARCHETYPE_COST, ROSTER, STARTER_DECK } from "../lib/roster.ts";
 
 const LAST = "mempire.lastMatch.v1";
@@ -30,6 +31,7 @@ export function Home() {
 
   async function battle(mode: "ai" | "friend" = "ai") {
     setErr(null);
+    if (!primerSeen()) openPrimer(); // first battle: the how-to sheet reads over the match while it's created
     const n = name.trim().slice(0, 18) || "Emperor";
     saveProfile({ name: n });
     setBusyMode(mode);
@@ -74,6 +76,7 @@ export function Home() {
         </div>
         {busy && busyMode === "ai" ? <p className="dim small" role="status" style={{ margin: "10px 0 0", textAlign: "center" }}>Creating your match on Sepolia… ~20 s</p> : null}
         {err ? <p className="err" role="alert">{err}</p> : null}
+        <button className="linkbtn" onClick={openPrimer}>How to play</button>
         {infoErr ? <p className="err" role="alert">Relay offline: {infoErr}</p> : null}
         {last && playedMatches().find((m) => m.id === last && !m.result) ? (
           <button className="linkbtn" onClick={() => go(`/m/${last}`)}>Back to battle #{last} →</button>
