@@ -191,7 +191,7 @@ h2.h { font-family: var(--display); font-weight: 400; font-size: 24px; margin: 1
 .linkbtn { display: block; margin: 12px auto 0; min-height: 36px; font-weight: 800; font-size: 13px; color: var(--gold-hi); }
 .slot-empty { aspect-ratio: 3 / 4; border-radius: 14px; border: 2px dashed rgba(247, 215, 116, 0.3); display: grid; place-items: center; font-family: var(--display); font-size: 28px; color: rgba(247, 215, 116, 0.45); background: var(--recess); }
 .roles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.cardname { display: block; font-size: 11px; color: var(--dim); margin-top: 4px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cardname { display: grid; font-size: 11px; line-height: 1.2; color: var(--dim); margin-top: 4px; text-align: center; }
 .collect { position: relative; }
 .collect .won { position: absolute; top: -6px; right: -4px; z-index: 2; min-width: 26px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center; background: var(--teal); color: #05261a; font-family: var(--display); font-size: 13px; border: 2px solid rgba(0,0,0,0.5); }
 
@@ -509,3 +509,4 @@ details.why p { margin: 0; line-height: 1.5; }
 .vsintro.splash .vs-sub { position: absolute; z-index: 1; left: 16px; right: 16px; bottom: 7%; margin: 0; }
 @keyframes vsZoom { from { transform: scale(1.12); opacity: 0.4; } }
 @media (prefers-reduced-motion: reduce) { .arena-load img, .vsintro.splash .vs-bg, .vs-names b { animation: none; } }
+.cardname b { font-weight: 800; color: #fff; }

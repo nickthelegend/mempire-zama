@@ -31,7 +31,7 @@ export function Cards() {
             <button key={c.id} className="collect cardbtn" onClick={() => setOpen(c.id)} aria-label={`${c.ticker} details`}>
               <Card id={c.id} />
               {n ? <span className="won">×{n}</span> : null}
-              <span className="cardname">{ARCHETYPE_NAMES[c.archetype]} · {TRAITS[c.trait] ?? ""}</span>
+              <span className="cardname"><b>{ARCHETYPE_NAMES[c.archetype]}</b>{TRAITS[c.trait] ?? ""}</span>
             </button>
           );
         })}
