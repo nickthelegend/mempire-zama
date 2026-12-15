@@ -24,6 +24,13 @@ counter what they see. Mempire moves the whole hidden-information part of the ga
 - **The contract picks the card with `FHE.select` over your hand slots**, refills from the encrypted queue, and only then
   publishes the card + spot of each drop, with a KMS proof the contract checks (`FHE.checkSignatures`). Your unplayed cards
   stay secret forever. (The AI seat publishes its own deck in its proof file after the match, so anyone can audit its play.)
+- **Fog of war, during play (v3).** With every wave you also seal a secret **ambush** on one enemy lane. The contract
+  checks it against the enemy's *encrypted* drops (`FHE.eq` on the lane, `FHE.and` with "is a unit") and publishes one
+  bit per enemy drop: "walked into an ambush" (that unit spawns at 55% HP). A trap that misses is never revealed, not
+  even the lane, so the enemy can't learn your habits. The AI reads *your* habits and ambushes the lane you push most.
+- **Surge (v3).** Each wave the contract rolls `FHE.randEuint8(16) < 3` per seat (18.75%). It rides out in the same KMS
+  proof as the drops: a surging seat's units spawn at 135% HP and its spells hit 135% as hard. Chance in the middle of
+  a fight, drawn on-chain, checkable by anyone.
 - **The battle is deterministic.** Anyone can replay the revealed drops through the open-source sim and get the exact
   final-state hash the contract settled. The app's Verify page does this straight from the chain.
 
@@ -45,10 +52,11 @@ The full map of every Zama technology and where it's used is in [docs/ZAMA-TECH.
 
 | | |
 |---|---|
-| MempireArena v2 | [`0x5aED373b7dac38Ffb780151472Bebc5d603E33Ae`](https://sepolia.etherscan.io/address/0x5aED373b7dac38Ffb780151472Bebc5d603E33Ae) |
-| MempireGems (ERC-7984) | [`0xe60B23Ab11D42114Fb10B23875C72C5476183692`](https://sepolia.etherscan.io/address/0xe60B23Ab11D42114Fb10B23875C72C5476183692) |
+| MempireArena v3 (fog of war) | [`0x1A991AAA2706B38B24B678D65059132318eCCEfc`](https://sepolia.etherscan.io/address/0x1A991AAA2706B38B24B678D65059132318eCCEfc) |
+| MempireGems (ERC-7984) | [`0xa891Fd18d90FeFf80f5553e3CFaFe49789A5c49D`](https://sepolia.etherscan.io/address/0xa891Fd18d90FeFf80f5553e3CFaFe49789A5c49D) |
+| v2 (submitted Dec 15, no ambush/surge) | Arena [`0x5aED…33Ae`](https://sepolia.etherscan.io/address/0x5aED373b7dac38Ffb780151472Bebc5d603E33Ae) · Gems [`0xe60B…3692`](https://sepolia.etherscan.io/address/0xe60B23Ab11D42114Fb10B23875C72C5476183692) |
 | Relay (battle server) | https://mempire-zama-api.201-18-198-162.sslip.io/api/info |
-| Tests | 15 contract tests (FHEVM mock), 6 sim tests, 2 relay tests, plus full matches on Sepolia: see [TESTING.md](TESTING.md) |
+| Tests | 18 contract tests (FHEVM mock), 8 sim tests, 4 relay tests, plus full matches on Sepolia: see [TESTING.md](TESTING.md) |
 
 Every match leaves a proof file in [docs/proof/](docs/proof/) with each transaction and the replayed final hash.
 

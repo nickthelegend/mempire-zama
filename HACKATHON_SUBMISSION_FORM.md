@@ -8,7 +8,7 @@
 
 **Repo:** https://github.com/nickthelegend/mempire-zama
 
-**Contracts (Sepolia):** MempireArena 0x5aED373b7dac38Ffb780151472Bebc5d603E33Ae · MempireGems (ERC-7984) 0xe60B23Ab11D42114Fb10B23875C72C5476183692
+**Contracts (Sepolia):** MempireArena v3 0x1A991AAA2706B38B24B678D65059132318eCCEfc · MempireGems (ERC-7984) 0xa891Fd18d90FeFf80f5553e3CFaFe49789A5c49D (submitted on v2: 0x5aED373b7dac38Ffb780151472Bebc5d603E33Ae / 0xe60B23Ab11D42114Fb10B23875C72C5476183692)
 
 **Video:** (Nick's 3-minute pitch, link here)
 
