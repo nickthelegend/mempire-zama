@@ -1,10 +1,12 @@
 # Mempire on Zama: Sealed Waves
 
+**Play now: https://mempire-zama.vercel.app** (Sepolia, no wallet needed)
+
 **A real-time card battler where nobody can see your hand.** Mempire is a Clash-style lane battle with a 32-card meme
 roster. Here the deck, the shuffle, your hand and every drop are encrypted on Sepolia with the Zama Protocol (FHEVM). Not
 your opponent, not the server, not the developer can read them.
 
-**Play:** the web app (link in [HACKATHON_SUBMISSION_FORM.md](HACKATHON_SUBMISSION_FORM.md)). No wallet and no ETH needed:
+**Play:** [mempire-zama.vercel.app](https://mempire-zama.vercel.app). No wallet and no ETH needed:
 your browser makes a key, signs every move, and a relayer pays the gas. Battle the Emperor AI, or send a friend a link.
 
 ## Why it needs FHE
