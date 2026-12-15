@@ -71,6 +71,9 @@ export async function handOf(id: bigint, seat: number): Promise<{ hand: Hex[]; n
   return { hand: [...hand], next };
 }
 
+export async function waveOf(id: bigint, wave: number) {
+  return retryRead(() => publicClient.readContract({ ...contract, functionName: "waveOf", args: [id, wave], ...at() }));
+}
 export async function pendingHandles(id: bigint): Promise<Hex[]> {
   return [...(await retryRead(() => publicClient.readContract({ ...contract, functionName: "pendingHandles", args: [id], ...at() })))];
 }

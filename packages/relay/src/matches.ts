@@ -14,7 +14,7 @@
  * bound to the seat's address), and the relay only tops up the seat's gas and watches the chain.
  */
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Address, type Hex, zeroAddress } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
@@ -25,7 +25,7 @@ import {
 } from "@mempire/sim";
 
 import { aiTrap, coachTip, decide, describePlays, taunt } from "./ai.ts";
-import { DOMAIN, Phase, WAVE_WINDOW_S, chestHandles, getMatch, handOf, makeWriter, pendingHandles, relayer, syncHead, verifySeatTx, type Written } from "./chain.ts";
+import { DOMAIN, Phase, WAVE_WINDOW_S, chestHandles, getMatch, handOf, makeWriter, waveOf, pendingHandles, relayer, syncHead, verifySeatTx, type Written } from "./chain.ts";
 import { PROOF_DIR, STATE_DIR, requireKey } from "./config.ts";
 import { createFhe, encryptU8s, publicDecrypt, userDecrypt } from "./fhe.ts";
 
@@ -111,9 +111,31 @@ export function createMatches() {
     }
   }
 
+  // Live matches are saved on every change, so a relay restart resumes them from the chain instead of dropping them.
+  const liveDir = join(STATE_DIR, "live");
+  const pending = new Set<Internal>();
+  let flushT: ReturnType<typeof setTimeout> | undefined;
+  function flush() {
+    flushT = undefined;
+    for (const it of pending) {
+      const f = join(liveDir, `${it.m.id}.json`);
+      try {
+        mkdirSync(liveDir, { recursive: true });
+        if (it.m.phase === "over" || it.m.phase === "error") rmSync(f, { force: true });
+        else writeFileSync(f, JSON.stringify({ contract: DOMAIN.verifyingContract, m: it.m, aiDeck: it.aiDeck, deckSent: it.deckSent, coachOn: it.coachOn, aiLog: it.aiLog, coachLog: it.coachLog }));
+      } catch (e) {
+        console.warn(`[match ${it.m.id}] live state not saved: ${(e as Error).message}`);
+      }
+    }
+    pending.clear();
+  }
   const touch = (it: Internal) => {
     it.updatedAt = Date.now();
     it.wake?.();
+    if (it.m.id) {
+      pending.add(it);
+      flushT ??= setTimeout(flush, 500);
+    }
   };
   const tx = (it: Internal, label: string, w: Written) => {
     it.m.txs.push({ label, hash: w.hash, gas: Number(w.gas), at: Date.now() });
@@ -256,10 +278,29 @@ export function createMatches() {
 
   // ------------------------------------------------------------------ lifecycle
 
-  async function run(it: Internal) {
+  /**
+   * Drive a match by following the chain: every step reads the on-chain phase first, so a relay that restarts mid-match
+   * picks up exactly where the contract is (waves already revealed are read back with waveOf).
+   */
+  async function run(it: Internal, resume = false) {
     const m = it.m;
     try {
       const id = chainId(it);
+      if (resume) {
+        await syncHead();
+        const c = await getMatch(id);
+        const waves: Wave[] = [];
+        for (let w = 0; w < Number(c.wave) && c.phase !== Phase.Deck; w++) {
+          const [cards, spots] = await waveOf(id, w);
+          waves.push({ cards: cards.map(Number), spots: spots.map(Number) });
+        }
+        m.waves = waves;
+        m.suddenDeath = Number(c.waves) > TOTAL_WAVES;
+        m.decked = [c.dealt[0], c.dealt[1]];
+        if (m.seats[1].bot && c.phase === Phase.Deck && !c.dealt[1] && !it.deckSent[1]) it.decksDone = submitAiDeck(it);
+        console.log(`[match ${m.id}] resumed at on-chain phase ${c.phase}, ${waves.length} waves revealed`);
+        touch(it);
+      }
       await it.decksDone;
       // Both decks dealt (each seat sends its own): the contract opens wave 1.
       await waitFor(it, async () => {
@@ -272,90 +313,115 @@ export function createMatches() {
         return c.phase !== Phase.Deck;
       }, 4000);
 
-      for (let wave = 0; wave < (m.suddenDeath ? MAX_WAVES : TOTAL_WAVES); wave++) {
+      const ended = () => m.waves.length > 0 && replay(m.seed, undefined, m.waves, m.waves.length * WAVE_TICKS).phase === "ended";
+      for (;;) {
+        await syncHead();
         const c = await getMatch(id);
-        if (c.phase !== Phase.Sealing || c.wave !== wave) throw new Error(`expected wave ${wave + 1} to be open on-chain (phase ${c.phase}, wave ${c.wave})`);
-        m.wave = wave;
-        m.sealed = [false, false];
-        m.deadline = (Number(c.waveAt) + WAVE_WINDOW_S) * 1000;
-        m.phase = "sealing";
-        touch(it);
-        for (const s of [0, 1] as const) void coachWave(it, s, wave);
-        if (m.seats[1].bot) {
-          aiTaunt(it, wave);
-          await aiSeal(it, wave);
-        }
+        const wave = Number(c.wave);
 
-        // Wait for the human seals, sent by the players themselves (the second one resolves the wave), or close the wave
-        // once the window has passed. The chain is the source of truth: a seal the browser didn't report still counts.
-        let open = true;
-        await waitFor(it, async () => {
-          if (m.sealed[0] && m.sealed[1]) return true;
-          await syncHead();
-          const c = await getMatch(id);
-          if (c.phase !== Phase.Sealing || c.wave !== wave) {
-            open = false;
-            m.sealed = [true, true];
-            touch(it);
-            return true;
+        if (c.phase === Phase.Sealing) {
+          if (ended()) break; // a king fell in the last revealed wave: settle now
+          m.wave = wave;
+          m.sealed = [c.sealedBy[0], c.sealedBy[1]];
+          m.deadline = (Number(c.waveAt) + WAVE_WINDOW_S) * 1000;
+          m.phase = "sealing";
+          touch(it);
+          for (const s of [0, 1] as const) void coachWave(it, s, wave);
+          if (m.seats[1].bot && !c.sealedBy[1]) {
+            if (!m.taunts.some((t) => t.wave === wave)) aiTaunt(it, wave);
+            await aiSeal(it, wave);
           }
-          for (const s of [0, 1] as const) if (c.sealedBy[s] && !m.sealed[s]) {
-            m.sealed[s] = true;
-            touch(it);
-          }
-          return Date.now() > m.deadline! + 5000;
-        }, 3000);
-        if (open && !(m.sealed[0] && m.sealed[1])) {
-          for (let i = 0; ; i++) {
-            try {
-              tx(it, `wave ${wave + 1}: closeWave (missing seal plays nothing, FHE resolve)`, await rel.write("closeWave", [id], { latest: true }));
-              break;
-            } catch (e) {
-              if ((await getMatch(id)).phase !== Phase.Sealing) break;
-              if (i > 20) throw e;
-              await sleep(6000);
+
+          // Wait for the human seals, sent by the players themselves (the second one resolves the wave), or close the
+          // wave once the window has passed. The chain is the source of truth: a seal the browser didn't report counts.
+          let open = true;
+          await waitFor(it, async () => {
+            if (m.sealed[0] && m.sealed[1]) return true;
+            await syncHead();
+            const c = await getMatch(id);
+            if (c.phase !== Phase.Sealing || Number(c.wave) !== wave) {
+              open = false;
+              m.sealed = [true, true];
+              touch(it);
+              return true;
+            }
+            for (const s of [0, 1] as const) if (c.sealedBy[s] && !m.sealed[s]) {
+              m.sealed[s] = true;
+              touch(it);
+            }
+            return Date.now() > m.deadline! + 5000;
+          }, 3000);
+          if (open && !(m.sealed[0] && m.sealed[1])) {
+            for (let i = 0; ; i++) {
+              try {
+                tx(it, `wave ${wave + 1}: closeWave (missing seal plays nothing, FHE resolve)`, await rel.write("closeWave", [id], { latest: true }));
+                break;
+              } catch (e) {
+                if ((await getMatch(id)).phase !== Phase.Sealing) break;
+                if (i > 20) throw e;
+                await sleep(6000);
+              }
             }
           }
+          await waitFor(it, async () => {
+            await syncHead();
+            return (await getMatch(id)).phase !== Phase.Sealing;
+          }, 2000);
+          continue;
         }
-        await waitFor(it, async () => (await getMatch(id)).phase === Phase.Revealing, 2000);
 
-        // Reveal: the KMS decrypts only each play's card and spot, with a proof the contract checks.
-        m.phase = "revealing";
-        m.deadline = undefined;
-        touch(it);
-        const hs = await pendingHandles(id);
-        const r = await publicDecrypt(relSdk, hs);
-        const v = hs.map((h) => Number(r.clearValues[h]));
-        tx(it, `wave ${wave + 1}: reveal (KMS proof)`, await rel.write("publishWave", [id, wave, r.abiEncodedClearValues, r.decryptionProof]));
-        m.waves.push({ cards: [v[0], v[2], v[4], v[6]], spots: [v[1], v[3], v[5], v[7]] });
-        touch(it);
-
-        const n = m.waves.length;
-        const last = n === (m.suddenDeath ? MAX_WAVES : TOTAL_WAVES);
-        const board = replay(m.seed, undefined, m.waves, last ? resultTick(n) : n * WAVE_TICKS);
-        if (board.phase === "ended") break; // a king fell: settle now
-        if (last && n === TOTAL_WAVES && needsSuddenDeath(board)) {
-          tx(it, "crowns level: sudden death", await rel.write("extendSuddenDeath", [id]));
-          m.suddenDeath = true;
+        if (c.phase === Phase.Revealing) {
+          // Reveal: the KMS decrypts only each play's card and spot, with a proof the contract checks.
+          m.wave = wave;
+          m.phase = "revealing";
+          m.sealed = [true, true];
+          m.deadline = undefined;
           touch(it);
+          const hs = await pendingHandles(id);
+          const r = await publicDecrypt(relSdk, hs);
+          const v = hs.map((h) => Number(r.clearValues[h]));
+          tx(it, `wave ${wave + 1}: reveal (KMS proof)`, await rel.write("publishWave", [id, wave, r.abiEncodedClearValues, r.decryptionProof]));
+          m.waves = m.waves.slice(0, wave);
+          m.waves.push({ cards: [v[0], v[2], v[4], v[6]], spots: [v[1], v[3], v[5], v[7]] });
+          touch(it);
+          continue;
         }
+
+        if (c.phase === Phase.Settling && Number(c.waves) === TOTAL_WAVES && !ended()) {
+          const board = replay(m.seed, undefined, m.waves, resultTick(m.waves.length));
+          if (needsSuddenDeath(board)) {
+            tx(it, "crowns level: sudden death", await rel.write("extendSuddenDeath", [id]));
+            m.suddenDeath = true;
+            touch(it);
+            continue;
+          }
+        }
+        break;
       }
 
       // Settle: the deterministic engine's result, replayable by anyone from the WaveRevealed events.
-      m.phase = "settling";
-      touch(it);
       const final = finalResult(replay(m.seed, undefined, m.waves, resultTick(m.waves.length)));
-      tx(it, final.winner < 2 ? "settle (+ FHE-random Gems to the winner)" : "settle (draw)", await rel.write("settle", [id, final.winner, final.crowns[0], final.crowns[1], final.hash]));
-      m.result = { winner: final.winner, crowns: final.crowns, finalHash: final.hash };
+      let c = await getMatch(id);
+      if (c.phase === Phase.Settling || c.phase === Phase.Sealing) {
+        m.phase = "settling";
+        m.deadline = undefined;
+        touch(it);
+        tx(it, final.winner < 2 ? "settle (+ FHE-random Gems to the winner)" : "settle (draw)", await rel.write("settle", [id, final.winner, final.crowns[0], final.crowns[1], final.hash]));
+        c = await getMatch(id);
+      }
+      const winner = Number(c.winner) as 0 | 1 | 2;
+      m.result = { winner, crowns: [Number(c.crowns0), Number(c.crowns1)], finalHash: c.finalHash as Hex };
       touch(it);
 
-      if (final.winner < 2) {
-        const humanWon = !m.seats[final.winner].bot;
+      if (winner < 2) {
+        const humanWon = !m.seats[winner].bot;
         if (humanWon) m.phase = "chest";
         touch(it);
-        const [card, roll] = await chestHandles(id);
-        const r = await publicDecrypt(relSdk, [card, roll]);
-        tx(it, `${humanWon ? `${m.seats[final.winner].name}'s` : "AI"} chest (FHE random, KMS proof)`, await rel.write("publishChest", [id, r.abiEncodedClearValues, r.decryptionProof]));
+        if (c.phase !== Phase.Over) {
+          const [card, roll] = await chestHandles(id);
+          const r = await publicDecrypt(relSdk, [card, roll]);
+          tx(it, `${humanWon ? `${m.seats[winner].name}'s` : "AI"} chest (FHE random, KMS proof)`, await rel.write("publishChest", [id, r.abiEncodedClearValues, r.decryptionProof]));
+        }
         const after = await getMatch(id);
         if (humanWon) m.chest = { card: Number(after.chestCard), rarity: Number(after.chestRarity) };
       }
@@ -422,6 +488,25 @@ export function createMatches() {
   }
 
   // ------------------------------------------------------------------ API
+
+  // Resume the matches that were live when the relay last stopped.
+  try {
+    for (const f of readdirSync(liveDir)) {
+      if (!f.endsWith(".json")) continue;
+      try {
+        const { contract: c, ...saved } = JSON.parse(readFileSync(join(liveDir, f), "utf8")) as { contract: string } & Pick<Internal, "m" | "aiDeck" | "deckSent" | "coachOn" | "aiLog" | "coachLog">;
+        if (!same(c, DOMAIN.verifyingContract)) continue; // a match on an older arena
+        const it: Internal = { ...saved, decksDone: Promise.resolve(), coach: [undefined, undefined], updatedAt: Date.now() };
+        it.m.error = undefined;
+        matches.set(it.m.id, it);
+        if (it.m.matchId) void run(it, true);
+      } catch (e) {
+        console.warn(`[relay] could not resume ${f}: ${errMsg(e)}`);
+      }
+    }
+  } catch {
+    /* no live matches */
+  }
 
   return {
     relayer: rel.address,
