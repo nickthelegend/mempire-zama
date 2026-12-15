@@ -3,7 +3,7 @@ import { Card, Panel } from "../components/kit.tsx";
 import { CardSheet } from "../components/CardSheet.tsx";
 import { player } from "../lib/burner.ts";
 import { useStats } from "../lib/hooks.ts";
-import { ARCHETYPE_COST, ARCHETYPE_NAMES, ROSTER } from "../lib/roster.ts";
+import { ARCHETYPE_NAMES, ROSTER } from "../lib/roster.ts";
 
 const TRAITS = ["Swift", "Brutal", "Stalwart", "Relentless", "Farsighted", "Ironclad"];
 
@@ -31,7 +31,7 @@ export function Cards() {
             <button key={c.id} className="collect cardbtn" onClick={() => setOpen(c.id)} aria-label={`${c.ticker} details`}>
               <Card id={c.id} />
               {n ? <span className="won">×{n}</span> : null}
-              <span className="cardname">{ARCHETYPE_NAMES[c.archetype]} · {ARCHETYPE_COST[c.archetype]} · {TRAITS[c.trait] ?? ""}</span>
+              <span className="cardname">{ARCHETYPE_NAMES[c.archetype]} · {TRAITS[c.trait] ?? ""}</span>
             </button>
           );
         })}
