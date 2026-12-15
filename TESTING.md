@@ -127,6 +127,24 @@ on-chain phase (`resumed at on-chain phase 2, 0 waves revealed`) and carried on:
 the reveal was published, and the match settled normally (16 transactions, Mempire AI 1–0). The page showed a
 "Can't reach the Mempire relay" banner for the ~20 s the relay was down, then cleared on its own.
 
+### Coach, friend match, daily and shop on v5 (`pnpm --filter @mempire/relay e2e:v2`)
+
+Proof: [docs/proof/v5/e2e-v2.json](docs/proof/v5/e2e-v2.json), [match-4](docs/proof/v5/match-4.json) (AI + coach),
+[match-5](docs/proof/v5/match-5.json) (friends, lobby `WTNDVG`). Every check passed (exit 0):
+
+- **Friend match A vs B** (on-chain match 5): B's 8×NVDA deck is caught by the FHE duplicate check and dealt as the
+  starter deck; B can't decrypt A's hand and the coach can't decrypt B's hand (`NOT_ENTITLED`). A won 1–0; B (the
+  loser) replayed the four waves, got the proposed hash `0x…382af8e2` and signed it off from its own key
+  ([0x8df93e28…](https://sepolia.etherscan.io/tx/0x8df93e289f1cc17805dcf2102e33d55f5bebfd37f14009b4a91781fde9fc844a));
+  then A's FHE chest was rolled.
+- **AI match with the coach on** (match 4, 5 waves with sudden death): A opts the coach in with a signed consent
+  ([ACL grant](https://sepolia.etherscan.io/tx/0x694026a0fd833fdb8d38d7dfbb1ad98b1bb1167c0a8d97d56d78995f6396b71d)).
+  Every wave the tip is served only to a request signed by A's key: asking with A's address and no signature, or with B's
+  signature, gets no tip. A won on tower damage; the Mempire AI, the loser, signed the result off from its own key
+  ([0x82f7c866…](https://sepolia.etherscan.io/tx/0x82f7c866cf97d9b2733f1588e94a86235381b94543c11abfebf9fe855015568b)).
+- **Daily and shop:** A and B each claim a daily (encrypted Gems mint); the relayer can't decrypt A's Gems balance
+  (`NOT_ENTITLED`); B is short and buys nothing with no revert; A has enough and owns the Neon skin (60 Gems burned).
+
 ### A stranded v4 match (match 5)
 
 v4 match 5 (hosted relay) is still in Sealing, wave 1, on-chain: the browser that played it left mid-wave and v4 had

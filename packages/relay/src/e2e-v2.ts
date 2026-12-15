@@ -73,7 +73,7 @@ const signedOff = new Set<string>();
 async function review(m: Match) {
   if (m.phase !== "review" || !m.result || signedOff.has(m.id)) return;
   const mine = finalResult(replay(m.seed, undefined, m.waves, resultTick(m.waves.length)));
-  check(mine.hash === m.result.finalHash, `[${m.id}] my replay gives the proposed hash ${mine.hash.slice(0, 10)} (winner ${m.result.winner})`);
+  check(mine.hash === m.result.finalHash, `[${m.id}] my replay gives the proposed hash 0x…${mine.hash.slice(-8)} (winner ${m.result.winner})`);
   signedOff.add(m.id);
   for (const [seat, p] of m.seats.entries()) {
     if (p.bot || seat === m.result.winner) continue;

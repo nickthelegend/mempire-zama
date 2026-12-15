@@ -1,0 +1,389 @@
+{
+  "id": "4",
+  "mode": "ai",
+  "phase": "over",
+  "seed": 2909407922,
+  "seats": [
+    {
+      "address": "0x9b1649C0a583A548fFd51bF1B048008Ef0750ab9",
+      "name": "e2e-A",
+      "bot": false
+    },
+    {
+      "address": "0xf0694613F60F75FA4A186e969B0DE2153D0FbC1d",
+      "name": "Mempire AI",
+      "bot": true
+    }
+  ],
+  "decked": [
+    true,
+    true
+  ],
+  "wave": 4,
+  "waves": [
+    {
+      "cards": [
+        5,
+        255,
+        22,
+        255
+      ],
+      "spots": [
+        9,
+        0,
+        26,
+        16
+      ]
+    },
+    {
+      "cards": [
+        1,
+        0,
+        31,
+        19
+      ],
+      "spots": [
+        26,
+        25,
+        2,
+        1
+      ]
+    },
+    {
+      "cards": [
+        12,
+        11,
+        15,
+        29
+      ],
+      "spots": [
+        2,
+        1,
+        18,
+        17
+      ]
+    },
+    {
+      "cards": [
+        5,
+        2,
+        31,
+        20
+      ],
+      "spots": [
+        9,
+        9,
+        10,
+        9
+      ]
+    },
+    {
+      "cards": [
+        1,
+        0,
+        22,
+        19
+      ],
+      "spots": [
+        10,
+        9,
+        2,
+        1
+      ]
+    }
+  ],
+  "sealed": [
+    true,
+    true
+  ],
+  "suddenDeath": true,
+  "taunts": [
+    {
+      "wave": 0,
+      "text": "Bold of you to start with zero crowns, I'm already measuring your towers for the funeral."
+    },
+    {
+      "wave": 1,
+      "text": "Bro really thought DOGE could tank my CHILLGUY, that's cute. Wave 2, let's see what you've got."
+    },
+    {
+      "wave": 2,
+      "text": "Your ETH and BTC plays look shaky, human, so bring a better plan this wave."
+    },
+    {
+      "wave": 3,
+      "text": "Your NVDA tank looked shaky out there, bro, let's see if it holds up this time."
+    },
+    {
+      "wave": 4,
+      "text": "Wave 5 and still no crowns for you, bestie. Your DOGE and SOL are looking pretty cooked."
+    }
+  ],
+  "emotes": [
+    {
+      "seat": 0,
+      "emote": "lfg",
+      "at": 1797351495588
+    }
+  ],
+  "txs": [
+    {
+      "label": "createMatch",
+      "hash": "0xacb44f056131acc7fe2c75c301dcec070178db1a81b5d97a9bad71450d8b29b7",
+      "gas": 582241,
+      "at": 1797351435654
+    },
+    {
+      "label": "AI deck (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0xcab026c84ac6aaf081721b2812c4827383994e8631786ae7fe8f5e1b9d1736b8",
+      "gas": 6311161,
+      "at": 1797351473360
+    },
+    {
+      "label": "e2e-A's deck, sent by their own key (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0x1c74a1434124e16f7ed8b0c87499fd7f1b0077d3e0698c5c6a4e692beb42762d",
+      "gas": 6239500,
+      "at": 1797351475785
+    },
+    {
+      "label": "e2e-A opted the coach in (ACL grant)",
+      "hash": "0x694026a0fd833fdb8d38d7dfbb1ad98b1bb1167c0a8d97d56d78995f6396b71d",
+      "gas": 257404,
+      "at": 1797351495587
+    },
+    {
+      "label": "wave 1: AI seal (encrypted)",
+      "hash": "0xda808616725377d1aba31ef62fbc9801450e0a04161dcfc05a74446c3304fd93",
+      "gas": 1822033,
+      "at": 1797351520398
+    },
+    {
+      "label": "wave 1: e2e-A's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0x4b3b2bd22ac02ff0a086c8a547d21b0d5cbc7449f78e63b8b2462bf1ada4dff0",
+      "gas": 11033428,
+      "at": 1797351560287
+    },
+    {
+      "label": "wave 1: reveal (KMS proof)",
+      "hash": "0x0dc9295294b29614531cadde3a488bc608c378ebe4aee17b19dd22570aa203f0",
+      "gas": 671772,
+      "at": 1797351614713
+    },
+    {
+      "label": "wave 2: AI seal (encrypted)",
+      "hash": "0x1ead86ca0ccb84b3e691974eccaba349c9df81429adffb82b0e4ec8a91917ba0",
+      "gas": 1528285,
+      "at": 1797351639608
+    },
+    {
+      "label": "wave 2: e2e-A's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0x682719122ed7951ee6cb098b7d0339bbccc1baeb25b7137543d20f8746f389a0",
+      "gas": 9956344,
+      "at": 1797351676608
+    },
+    {
+      "label": "wave 2: reveal (KMS proof)",
+      "hash": "0x6372a3561cb181d92626b8253cacf43f5de32db9fb7b541e1696f6f7e80b0fa6",
+      "gas": 671784,
+      "at": 1797351698939
+    },
+    {
+      "label": "wave 3: AI seal (encrypted)",
+      "hash": "0x62802b8025298ced34839918ab29767edbf9ff0955fdedf6362e90729936036d",
+      "gas": 1528309,
+      "at": 1797351725440
+    },
+    {
+      "label": "wave 3: e2e-A's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0xc649a24ec92cc17a7812d2a3ec1788910cfdf3f533f7e8f69fb162f1e69497ea",
+      "gas": 9956344,
+      "at": 1797351761120
+    },
+    {
+      "label": "wave 3: reveal (KMS proof)",
+      "hash": "0xdadbaac9e13baab52b3106362707070ad861b30aced06feef140751cb2dcd32e",
+      "gas": 671784,
+      "at": 1797351807932
+    },
+    {
+      "label": "wave 4: AI seal (encrypted)",
+      "hash": "0x6e357b719954930539e2db789968bd0373bbb9d169ed33e62f64a94bf0367e71",
+      "gas": 1528321,
+      "at": 1797351845305
+    },
+    {
+      "label": "wave 4: e2e-A's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0x782cf6dc35b03e9e9bb38c7230b32b9f0505df77eb8b593832b951dfb91daa6e",
+      "gas": 9956352,
+      "at": 1797351868238
+    },
+    {
+      "label": "wave 4: reveal (KMS proof)",
+      "hash": "0x5c0eb182c61b5e94fb3a8ec599b8444910dc18fb83b601e6d6adcd586fd70079",
+      "gas": 669745,
+      "at": 1797351891448
+    },
+    {
+      "label": "crowns level: sudden death",
+      "hash": "0x4c099abe5f64fa2bef8eccfaa46fce55e444c47f58caba3e42838426fe00fbe6",
+      "gas": 44837,
+      "at": 1797351901327
+    },
+    {
+      "label": "wave 5: AI seal (encrypted)",
+      "hash": "0x8f4ec79553a09b3c22b8ba806fb5c787598e9d802873c66b8135231baa5f46d4",
+      "gas": 1528285,
+      "at": 1797351929037
+    },
+    {
+      "label": "wave 5: e2e-A's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0xf11022ad8579790e954abd67ef0d9c527731735e6738133c8eed10e17fe33063",
+      "gas": 9956332,
+      "at": 1797351950267
+    },
+    {
+      "label": "wave 5: reveal (KMS proof)",
+      "hash": "0x71e96d18cbd72946516880f4797fab2fe6ccf4dde3cdbc9d755397f0154ab509",
+      "gas": 669745,
+      "at": 1797351963426
+    },
+    {
+      "label": "propose the result (nothing paid until the loser signs off)",
+      "hash": "0xfd0eb8cf26a79a4f1234dfe313adcb64109f7755d6ea135efc11fd74b8f10285",
+      "gas": 166706,
+      "at": 1797351973404
+    },
+    {
+      "label": "Mempire AI signs off the result it lost (its own key)",
+      "hash": "0x82f7c866cf97d9b2733f1588e94a86235381b94543c11abfebf9fe855015568b",
+      "gas": 1842242,
+      "at": 1797351987563
+    },
+    {
+      "label": "e2e-A's chest (FHE random, KMS proof)",
+      "hash": "0x5f50b4ae6753b44f1502c064c956e16b7721300514b36fa9558010c19c3076b3",
+      "gas": 428189,
+      "at": 1797352000759
+    }
+  ],
+  "createdAt": 1797351429378,
+  "matchId": "4",
+  "result": {
+    "winner": 0,
+    "crowns": [
+      0,
+      0
+    ],
+    "finalHash": "0x00000000000000000000000000000000000000000000000000000000610fd8b8"
+  },
+  "review": {
+    "until": 1797352572000,
+    "accepted": [
+      false,
+      true
+    ],
+    "disputed": false,
+    "finalized": true
+  },
+  "chest": {
+    "card": 21,
+    "rarity": 3
+  },
+  "contract": "0xf250779BdAe98A8fD2B85487FF1F85E88884E740",
+  "chainId": 11155111,
+  "aiDeck": [
+    22,
+    19,
+    28,
+    29,
+    31,
+    17,
+    20,
+    15
+  ],
+  "aiDecisions": [
+    {
+      "wave": 0,
+      "hand": [
+        28,
+        19,
+        31,
+        22
+      ],
+      "next": 20,
+      "plan": "lead left; ambush right lane (as the human sees it)"
+    },
+    {
+      "wave": 1,
+      "hand": [
+        28,
+        19,
+        31,
+        20
+      ],
+      "next": 15,
+      "plan": "lead left, support left; ambush right lane (as the human sees it)"
+    },
+    {
+      "wave": 2,
+      "hand": [
+        28,
+        29,
+        15,
+        20
+      ],
+      "next": 17,
+      "plan": "lead left, support left; ambush centre lane (as the human sees it)"
+    },
+    {
+      "wave": 3,
+      "hand": [
+        28,
+        31,
+        17,
+        20
+      ],
+      "next": 22,
+      "plan": "lead left, support left; ambush right lane (as the human sees it)"
+    },
+    {
+      "wave": 4,
+      "hand": [
+        28,
+        22,
+        17,
+        19
+      ],
+      "next": 31,
+      "plan": "lead left, support left; ambush right lane (as the human sees it)"
+    }
+  ],
+  "coach": [
+    {
+      "seat": 0,
+      "wave": 0,
+      "source": "haiku"
+    },
+    {
+      "seat": 0,
+      "wave": 1,
+      "source": "haiku"
+    },
+    {
+      "seat": 0,
+      "wave": 2,
+      "source": "haiku"
+    },
+    {
+      "seat": 0,
+      "wave": 3,
+      "source": "haiku"
+    },
+    {
+      "seat": 0,
+      "wave": 4,
+      "source": "haiku"
+    }
+  ],
+  "savedAt": "2026-12-15T16:26:40.888Z"
+}

@@ -1,0 +1,237 @@
+{
+  "id": "WTNDVG",
+  "mode": "friend",
+  "phase": "over",
+  "seed": 2970824598,
+  "seats": [
+    {
+      "address": "0x9b1649C0a583A548fFd51bF1B048008Ef0750ab9",
+      "name": "e2e-A",
+      "bot": false
+    },
+    {
+      "address": "0x1F9CAE52ff7AFa962d706304371FCaECDE5286d6",
+      "name": "e2e-B",
+      "bot": false
+    }
+  ],
+  "decked": [
+    true,
+    true
+  ],
+  "wave": 3,
+  "waves": [
+    {
+      "cards": [
+        1,
+        255,
+        255,
+        255
+      ],
+      "spots": [
+        2,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "cards": [
+        12,
+        2,
+        255,
+        255
+      ],
+      "spots": [
+        2,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "cards": [
+        5,
+        0,
+        255,
+        255
+      ],
+      "spots": [
+        9,
+        9,
+        0,
+        0
+      ]
+    },
+    {
+      "cards": [
+        12,
+        11,
+        255,
+        255
+      ],
+      "spots": [
+        2,
+        1,
+        0,
+        0
+      ]
+    }
+  ],
+  "sealed": [
+    true,
+    true
+  ],
+  "suddenDeath": false,
+  "taunts": [],
+  "emotes": [
+    {
+      "seat": 0,
+      "emote": "gm",
+      "at": 1797351479866
+    },
+    {
+      "seat": 1,
+      "emote": "gg",
+      "at": 1797351479866
+    }
+  ],
+  "txs": [
+    {
+      "label": "createMatch",
+      "hash": "0x2bdf493e57a84e9c9b118f470bb8818fa7cf8bafdd6d28ad71a6443c3ba772f7",
+      "gas": 582241,
+      "at": 1797351459896
+    },
+    {
+      "label": "e2e-A's deck, sent by their own key (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0x354002dcca34edf233955f5a46380947dadf7ba35dc3afbf35e1c4da62718c5a",
+      "gas": 6311277,
+      "at": 1797351478409
+    },
+    {
+      "label": "e2e-B's deck, sent by their own key (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0xa454b17bf53701386fbed537cb93971b7ddad6b2a0da80467b6b93684bbc9443",
+      "gas": 6239596,
+      "at": 1797351479866
+    },
+    {
+      "label": "wave 1: e2e-B's seal, sent by their own key (encrypted)",
+      "hash": "0xfd39f935846cbf2489de6ec0c92359703d8f5780a5d33867f0ec7fbdcb00f5d1",
+      "gas": 1220426,
+      "at": 1797351545121
+    },
+    {
+      "label": "wave 1: e2e-A's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0x3f8d669949b3b9cd5f125ca1f4c9fca1c2dc3eec0c082b65232f2be0807e2f71",
+      "gas": 11033476,
+      "at": 1797351550805
+    },
+    {
+      "label": "wave 1: reveal (KMS proof)",
+      "hash": "0x0d0f901394069fab3154b18d0facbe8fb873746bdcda51bbbebf12d7576acccb",
+      "gas": 671760,
+      "at": 1797351579744
+    },
+    {
+      "label": "wave 2: e2e-A's seal, sent by their own key (encrypted)",
+      "hash": "0x8d82c382f69abc9822bbe745459a7b98dce221ac12499dce3116775ee64a000c",
+      "gas": 926798,
+      "at": 1797351616099
+    },
+    {
+      "label": "wave 2: e2e-B's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0x4208b9fec33237577c0ea8b54ead3314db454cb7a218715dba9b1f419c0da978",
+      "gas": 9956344,
+      "at": 1797351616260
+    },
+    {
+      "label": "wave 2: reveal (KMS proof)",
+      "hash": "0x70a965f64f67f0ba464ab379d4d0e2c2ba5a1b7e0ec0e9762587df6467971947",
+      "gas": 671760,
+      "at": 1797351641245
+    },
+    {
+      "label": "wave 3: e2e-A's seal, sent by their own key (encrypted)",
+      "hash": "0xacb830b91f3d1ca6f2a84945881a6393db1a75c4c2827b6f5fc153cd7c5c42af",
+      "gas": 926822,
+      "at": 1797351664854
+    },
+    {
+      "label": "wave 3: e2e-B's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0xe1343757e89a9d171b526a67673d174b3284702b7cdd85381071591a7b6e35b4",
+      "gas": 9956356,
+      "at": 1797351665178
+    },
+    {
+      "label": "wave 3: reveal (KMS proof)",
+      "hash": "0x0941bd463684c2abcc4ab33ac29562abc401fe840d222c51c5080779c714ea5a",
+      "gas": 671748,
+      "at": 1797351689228
+    },
+    {
+      "label": "wave 4: e2e-A's seal, sent by their own key (encrypted)",
+      "hash": "0xe328efb1cf72e53fece6371b3a7c5e0da6bc7e6f781d2ca7f51e86eda62a454e",
+      "gas": 926822,
+      "at": 1797351725590
+    },
+    {
+      "label": "wave 4: e2e-B's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0xa7134e57f8b066bfd6112a6ca346f03aab1f828e8f72de3766f4b499c4947623",
+      "gas": 9956368,
+      "at": 1797351725754
+    },
+    {
+      "label": "wave 4: reveal (KMS proof)",
+      "hash": "0x4073cf438a5048be6eb28eaebd518b114385a021427ea7899ff025c39e32c0ee",
+      "gas": 669721,
+      "at": 1797351732796
+    },
+    {
+      "label": "propose the result (nothing paid until the loser signs off)",
+      "hash": "0x3fa2619b40bf6d8654919a4319002412258ea266e911dee6f44a3075c87bdfe1",
+      "gas": 166718,
+      "at": 1797351760645
+    },
+    {
+      "label": "e2e-B replayed the battle and signed the result off (own key)",
+      "hash": "0x8df93e289f1cc17805dcf2102e33d55f5bebfd37f14009b4a91781fde9fc844a",
+      "gas": 2044826,
+      "at": 1797351771896
+    },
+    {
+      "label": "e2e-A's chest (FHE random, KMS proof)",
+      "hash": "0xcb93ed3528b955068bdc165631de1556f54f739fa19500e0dbd69b70dddf22e1",
+      "gas": 526179,
+      "at": 1797351793347
+    }
+  ],
+  "createdAt": 1797351429378,
+  "matchId": "5",
+  "result": {
+    "winner": 0,
+    "crowns": [
+      1,
+      0
+    ],
+    "finalHash": "0x00000000000000000000000000000000000000000000000000000000382af8e2"
+  },
+  "review": {
+    "until": 1797352356000,
+    "accepted": [
+      false,
+      true
+    ],
+    "disputed": false,
+    "finalized": true
+  },
+  "chest": {
+    "card": 25,
+    "rarity": 0
+  },
+  "contract": "0xf250779BdAe98A8fD2B85487FF1F85E88884E740",
+  "chainId": 11155111,
+  "aiDecisions": [],
+  "coach": [],
+  "savedAt": "2026-12-15T16:23:13.678Z"
+}

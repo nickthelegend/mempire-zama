@@ -1,0 +1,451 @@
+{
+  "contract": "0xf250779BdAe98A8fD2B85487FF1F85E88884E740",
+  "gems": "0x1b38C18D9d37346aF0a6D04b3bf45685EbC8D068",
+  "players": {
+    "A": "0x9b1649C0a583A548fFd51bF1B048008Ef0750ab9",
+    "B": "0x1F9CAE52ff7AFa962d706304371FCaECDE5286d6"
+  },
+  "startedAt": "2026-12-15T16:17:09.376Z",
+  "aiMatch": {
+    "id": "4",
+    "result": {
+      "winner": 0,
+      "crowns": [
+        0,
+        0
+      ],
+      "finalHash": "0x00000000000000000000000000000000000000000000000000000000610fd8b8"
+    },
+    "review": {
+      "until": 1797352572000,
+      "accepted": [
+        false,
+        true
+      ],
+      "disputed": false,
+      "finalized": true
+    },
+    "chest": {
+      "card": 21,
+      "rarity": 3
+    },
+    "coachTips": [
+      {
+        "wave": 0,
+        "plays": [
+          {
+            "slot": 0,
+            "spot": 1
+          }
+        ],
+        "text": "Play DOGE on the right side of the midline. It's a cheap, fast early card that applies pressure without overcommitting, and it keeps BTC and PEPE in reserve for later waves.",
+        "source": "haiku"
+      },
+      {
+        "wave": 1,
+        "plays": [
+          {
+            "slot": 0,
+            "spot": 2
+          },
+          {
+            "slot": 1,
+            "spot": 1
+          }
+        ],
+        "text": "Play ETH at the right bridge first, then follow up with BTC at right mid. Pairing them pushes a strong two-card attack on the opponent's right tower while their side is still unguarded.",
+        "source": "haiku"
+      },
+      {
+        "wave": 2,
+        "plays": [
+          {
+            "slot": 0,
+            "spot": 2
+          },
+          {
+            "slot": 3,
+            "spot": 1
+          }
+        ],
+        "text": "Play NVDA on the right bridge first, then follow with TSLA in the right middle. NVDA has the strongest hit here, and TSLA behind it pushes the right lane while the opponent's towers are still healthy.",
+        "source": "haiku"
+      },
+      {
+        "wave": 3,
+        "plays": [
+          {
+            "slot": 0,
+            "spot": 1
+          },
+          {
+            "slot": 3,
+            "spot": 1
+          }
+        ],
+        "text": "Play DOGE on the right mid first, then follow with SOL there. Their tower HP is nearly even and no crowns are taken yet, so building a two-card push on one lane gives you the best chance to draw damage and break through.",
+        "source": "haiku"
+      },
+      {
+        "wave": 4,
+        "plays": [
+          {
+            "slot": 3,
+            "spot": 2
+          },
+          {
+            "slot": 0,
+            "spot": 1
+          }
+        ],
+        "text": "Play ETH on the right bridge first, then follow with BTC on the right mid. Their right tower is at 1206 HP, the weakest, so pressuring that lane early gives you the best chance to take a crown.",
+        "source": "haiku"
+      }
+    ],
+    "emotes": [
+      {
+        "seat": 0,
+        "emote": "lfg",
+        "at": 1797351495588
+      }
+    ],
+    "txs": [
+      {
+        "label": "createMatch",
+        "hash": "0xacb44f056131acc7fe2c75c301dcec070178db1a81b5d97a9bad71450d8b29b7",
+        "gas": 582241,
+        "at": 1797351435654
+      },
+      {
+        "label": "AI deck (encrypted, FHE dedupe + shuffle + deal)",
+        "hash": "0xcab026c84ac6aaf081721b2812c4827383994e8631786ae7fe8f5e1b9d1736b8",
+        "gas": 6311161,
+        "at": 1797351473360
+      },
+      {
+        "label": "e2e-A's deck, sent by their own key (encrypted, FHE dedupe + shuffle + deal)",
+        "hash": "0x1c74a1434124e16f7ed8b0c87499fd7f1b0077d3e0698c5c6a4e692beb42762d",
+        "gas": 6239500,
+        "at": 1797351475785
+      },
+      {
+        "label": "e2e-A opted the coach in (ACL grant)",
+        "hash": "0x694026a0fd833fdb8d38d7dfbb1ad98b1bb1167c0a8d97d56d78995f6396b71d",
+        "gas": 257404,
+        "at": 1797351495587
+      },
+      {
+        "label": "wave 1: AI seal (encrypted)",
+        "hash": "0xda808616725377d1aba31ef62fbc9801450e0a04161dcfc05a74446c3304fd93",
+        "gas": 1822033,
+        "at": 1797351520398
+      },
+      {
+        "label": "wave 1: e2e-A's seal, sent by their own key (encrypted) + FHE resolve",
+        "hash": "0x4b3b2bd22ac02ff0a086c8a547d21b0d5cbc7449f78e63b8b2462bf1ada4dff0",
+        "gas": 11033428,
+        "at": 1797351560287
+      },
+      {
+        "label": "wave 1: reveal (KMS proof)",
+        "hash": "0x0dc9295294b29614531cadde3a488bc608c378ebe4aee17b19dd22570aa203f0",
+        "gas": 671772,
+        "at": 1797351614713
+      },
+      {
+        "label": "wave 2: AI seal (encrypted)",
+        "hash": "0x1ead86ca0ccb84b3e691974eccaba349c9df81429adffb82b0e4ec8a91917ba0",
+        "gas": 1528285,
+        "at": 1797351639608
+      },
+      {
+        "label": "wave 2: e2e-A's seal, sent by their own key (encrypted) + FHE resolve",
+        "hash": "0x682719122ed7951ee6cb098b7d0339bbccc1baeb25b7137543d20f8746f389a0",
+        "gas": 9956344,
+        "at": 1797351676608
+      },
+      {
+        "label": "wave 2: reveal (KMS proof)",
+        "hash": "0x6372a3561cb181d92626b8253cacf43f5de32db9fb7b541e1696f6f7e80b0fa6",
+        "gas": 671784,
+        "at": 1797351698939
+      },
+      {
+        "label": "wave 3: AI seal (encrypted)",
+        "hash": "0x62802b8025298ced34839918ab29767edbf9ff0955fdedf6362e90729936036d",
+        "gas": 1528309,
+        "at": 1797351725440
+      },
+      {
+        "label": "wave 3: e2e-A's seal, sent by their own key (encrypted) + FHE resolve",
+        "hash": "0xc649a24ec92cc17a7812d2a3ec1788910cfdf3f533f7e8f69fb162f1e69497ea",
+        "gas": 9956344,
+        "at": 1797351761120
+      },
+      {
+        "label": "wave 3: reveal (KMS proof)",
+        "hash": "0xdadbaac9e13baab52b3106362707070ad861b30aced06feef140751cb2dcd32e",
+        "gas": 671784,
+        "at": 1797351807932
+      },
+      {
+        "label": "wave 4: AI seal (encrypted)",
+        "hash": "0x6e357b719954930539e2db789968bd0373bbb9d169ed33e62f64a94bf0367e71",
+        "gas": 1528321,
+        "at": 1797351845305
+      },
+      {
+        "label": "wave 4: e2e-A's seal, sent by their own key (encrypted) + FHE resolve",
+        "hash": "0x782cf6dc35b03e9e9bb38c7230b32b9f0505df77eb8b593832b951dfb91daa6e",
+        "gas": 9956352,
+        "at": 1797351868238
+      },
+      {
+        "label": "wave 4: reveal (KMS proof)",
+        "hash": "0x5c0eb182c61b5e94fb3a8ec599b8444910dc18fb83b601e6d6adcd586fd70079",
+        "gas": 669745,
+        "at": 1797351891448
+      },
+      {
+        "label": "crowns level: sudden death",
+        "hash": "0x4c099abe5f64fa2bef8eccfaa46fce55e444c47f58caba3e42838426fe00fbe6",
+        "gas": 44837,
+        "at": 1797351901327
+      },
+      {
+        "label": "wave 5: AI seal (encrypted)",
+        "hash": "0x8f4ec79553a09b3c22b8ba806fb5c787598e9d802873c66b8135231baa5f46d4",
+        "gas": 1528285,
+        "at": 1797351929037
+      },
+      {
+        "label": "wave 5: e2e-A's seal, sent by their own key (encrypted) + FHE resolve",
+        "hash": "0xf11022ad8579790e954abd67ef0d9c527731735e6738133c8eed10e17fe33063",
+        "gas": 9956332,
+        "at": 1797351950267
+      },
+      {
+        "label": "wave 5: reveal (KMS proof)",
+        "hash": "0x71e96d18cbd72946516880f4797fab2fe6ccf4dde3cdbc9d755397f0154ab509",
+        "gas": 669745,
+        "at": 1797351963426
+      },
+      {
+        "label": "propose the result (nothing paid until the loser signs off)",
+        "hash": "0xfd0eb8cf26a79a4f1234dfe313adcb64109f7755d6ea135efc11fd74b8f10285",
+        "gas": 166706,
+        "at": 1797351973404
+      },
+      {
+        "label": "Mempire AI signs off the result it lost (its own key)",
+        "hash": "0x82f7c866cf97d9b2733f1588e94a86235381b94543c11abfebf9fe855015568b",
+        "gas": 1842242,
+        "at": 1797351987563
+      },
+      {
+        "label": "e2e-A's chest (FHE random, KMS proof)",
+        "hash": "0x5f50b4ae6753b44f1502c064c956e16b7721300514b36fa9558010c19c3076b3",
+        "gas": 428189,
+        "at": 1797352000759
+      }
+    ]
+  },
+  "friendMatch": {
+    "id": "WTNDVG",
+    "matchId": "5",
+    "result": {
+      "winner": 0,
+      "crowns": [
+        1,
+        0
+      ],
+      "finalHash": "0x00000000000000000000000000000000000000000000000000000000382af8e2"
+    },
+    "review": {
+      "until": 1797352356000,
+      "accepted": [
+        false,
+        true
+      ],
+      "disputed": false,
+      "finalized": true
+    },
+    "chest": {
+      "card": 25,
+      "rarity": 0
+    },
+    "emotes": [
+      {
+        "seat": 0,
+        "emote": "gm",
+        "at": 1797351479866
+      },
+      {
+        "seat": 1,
+        "emote": "gg",
+        "at": 1797351479866
+      }
+    ],
+    "txs": [
+      {
+        "label": "createMatch",
+        "hash": "0x2bdf493e57a84e9c9b118f470bb8818fa7cf8bafdd6d28ad71a6443c3ba772f7",
+        "gas": 582241,
+        "at": 1797351459896
+      },
+      {
+        "label": "e2e-A's deck, sent by their own key (encrypted, FHE dedupe + shuffle + deal)",
+        "hash": "0x354002dcca34edf233955f5a46380947dadf7ba35dc3afbf35e1c4da62718c5a",
+        "gas": 6311277,
+        "at": 1797351478409
+      },
+      {
+        "label": "e2e-B's deck, sent by their own key (encrypted, FHE dedupe + shuffle + deal)",
+        "hash": "0xa454b17bf53701386fbed537cb93971b7ddad6b2a0da80467b6b93684bbc9443",
+        "gas": 6239596,
+        "at": 1797351479866
+      },
+      {
+        "label": "wave 1: e2e-B's seal, sent by their own key (encrypted)",
+        "hash": "0xfd39f935846cbf2489de6ec0c92359703d8f5780a5d33867f0ec7fbdcb00f5d1",
+        "gas": 1220426,
+        "at": 1797351545121
+      },
+      {
+        "label": "wave 1: e2e-A's seal, sent by their own key (encrypted) + FHE resolve",
+        "hash": "0x3f8d669949b3b9cd5f125ca1f4c9fca1c2dc3eec0c082b65232f2be0807e2f71",
+        "gas": 11033476,
+        "at": 1797351550805
+      },
+      {
+        "label": "wave 1: reveal (KMS proof)",
+        "hash": "0x0d0f901394069fab3154b18d0facbe8fb873746bdcda51bbbebf12d7576acccb",
+        "gas": 671760,
+        "at": 1797351579744
+      },
+      {
+        "label": "wave 2: e2e-A's seal, sent by their own key (encrypted)",
+        "hash": "0x8d82c382f69abc9822bbe745459a7b98dce221ac12499dce3116775ee64a000c",
+        "gas": 926798,
+        "at": 1797351616099
+      },
+      {
+        "label": "wave 2: e2e-B's seal, sent by their own key (encrypted) + FHE resolve",
+        "hash": "0x4208b9fec33237577c0ea8b54ead3314db454cb7a218715dba9b1f419c0da978",
+        "gas": 9956344,
+        "at": 1797351616260
+      },
+      {
+        "label": "wave 2: reveal (KMS proof)",
+        "hash": "0x70a965f64f67f0ba464ab379d4d0e2c2ba5a1b7e0ec0e9762587df6467971947",
+        "gas": 671760,
+        "at": 1797351641245
+      },
+      {
+        "label": "wave 3: e2e-A's seal, sent by their own key (encrypted)",
+        "hash": "0xacb830b91f3d1ca6f2a84945881a6393db1a75c4c2827b6f5fc153cd7c5c42af",
+        "gas": 926822,
+        "at": 1797351664854
+      },
+      {
+        "label": "wave 3: e2e-B's seal, sent by their own key (encrypted) + FHE resolve",
+        "hash": "0xe1343757e89a9d171b526a67673d174b3284702b7cdd85381071591a7b6e35b4",
+        "gas": 9956356,
+        "at": 1797351665178
+      },
+      {
+        "label": "wave 3: reveal (KMS proof)",
+        "hash": "0x0941bd463684c2abcc4ab33ac29562abc401fe840d222c51c5080779c714ea5a",
+        "gas": 671748,
+        "at": 1797351689228
+      },
+      {
+        "label": "wave 4: e2e-A's seal, sent by their own key (encrypted)",
+        "hash": "0xe328efb1cf72e53fece6371b3a7c5e0da6bc7e6f781d2ca7f51e86eda62a454e",
+        "gas": 926822,
+        "at": 1797351725590
+      },
+      {
+        "label": "wave 4: e2e-B's seal, sent by their own key (encrypted) + FHE resolve",
+        "hash": "0xa7134e57f8b066bfd6112a6ca346f03aab1f828e8f72de3766f4b499c4947623",
+        "gas": 9956368,
+        "at": 1797351725754
+      },
+      {
+        "label": "wave 4: reveal (KMS proof)",
+        "hash": "0x4073cf438a5048be6eb28eaebd518b114385a021427ea7899ff025c39e32c0ee",
+        "gas": 669721,
+        "at": 1797351732796
+      },
+      {
+        "label": "propose the result (nothing paid until the loser signs off)",
+        "hash": "0x3fa2619b40bf6d8654919a4319002412258ea266e911dee6f44a3075c87bdfe1",
+        "gas": 166718,
+        "at": 1797351760645
+      },
+      {
+        "label": "e2e-B replayed the battle and signed the result off (own key)",
+        "hash": "0x8df93e289f1cc17805dcf2102e33d55f5bebfd37f14009b4a91781fde9fc844a",
+        "gas": 2044826,
+        "at": 1797351771896
+      },
+      {
+        "label": "e2e-A's chest (FHE random, KMS proof)",
+        "hash": "0xcb93ed3528b955068bdc165631de1556f54f739fa19500e0dbd69b70dddf22e1",
+        "gas": 526179,
+        "at": 1797351793347
+      }
+    ]
+  },
+  "daily": [
+    {
+      "player": "A",
+      "tx": {
+        "label": "daily claim (+ ERC-7984 mint)",
+        "hash": "0xa9e1ec12be07e1cdc3204b8b2b519b6c263025e29108a44ab737d18ad7b26bd0",
+        "gas": 1045395
+      },
+      "streak": 1,
+      "day": 20802
+    },
+    {
+      "player": "B",
+      "tx": {
+        "label": "daily claim (+ ERC-7984 mint)",
+        "hash": "0x65aff1bad98987dc47d5648fce46ccc45ebe74ceac4167afdb90e1c994b619e3",
+        "gas": 1150067
+      },
+      "streak": 1,
+      "day": 20802
+    }
+  ],
+  "shop": [
+    {
+      "player": "B",
+      "skin": 1,
+      "before": 10,
+      "after": 10,
+      "owns": false,
+      "tx": {
+        "label": "buy Classic Daylight skin (encrypted balance check)",
+        "hash": "0xf5335779a8c73705b78b88628234e1feb8693f12bbe0285c62535b68fc4d3efc",
+        "gas": 1295246
+      },
+      "ownsHandle": "0xb726dcc4425e60b8f3e8a750d9158caee1b4aa62b5ff0000000000aa36a70000"
+    },
+    {
+      "player": "A",
+      "skin": 1,
+      "before": 140,
+      "after": 80,
+      "owns": true,
+      "tx": {
+        "label": "buy Classic Daylight skin (encrypted balance check)",
+        "hash": "0xaf5b5da82dcf94c24100143479baf6b686833918be3db1cd606172fa1699e30c",
+        "gas": 1295234
+      },
+      "ownsHandle": "0xbc0e8bbb1990b4356f7006a312994acc9698f6c8e2ff0000000000aa36a70000"
+    }
+  ],
+  "finishedAt": "2026-12-15T16:28:15.883Z"
+}
