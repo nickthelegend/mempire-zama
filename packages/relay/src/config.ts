@@ -23,7 +23,7 @@ export const GEMS: Address | undefined = (process.env.MEMPIRE_GEMS_ADDRESS as Ad
 export const DEPLOY_BLOCK = BigInt(deployment.block);
 export const PORT = Number(process.env.MEMPIRE_RELAY_PORT ?? 8797);
 export const STATE_DIR = process.env.MEMPIRE_STATE_DIR ?? join(REPO_ROOT, "packages", "relay", "state");
-export const PROOF_DIR = process.env.MEMPIRE_PROOF_DIR ?? join(REPO_ROOT, "docs", "proof", "v2");
+export const PROOF_DIR = process.env.MEMPIRE_PROOF_DIR ?? join(REPO_ROOT, "docs", "proof", "v3");
 export const LLM_MODEL = process.env.MEMPIRE_LLM_MODEL ?? "claude-haiku-5-5";
 
 export function requireKey(name: string): Hex {

@@ -9,7 +9,7 @@
  */
 import {
   ARCHETYPES, Archetype, FP, NONE, PLAY_GAP_TICKS, RIVER_BOT, RIVER_TOP, ROSTER, type SimState, WAVE_TICKS, elixirOf,
-  fp, fpDist, spotToXY,
+  fp, fpDist, laneOfSpot, spotToXY,
 } from "@mempire/sim";
 
 import { LLM_MODEL } from "./config.ts";
@@ -192,9 +192,28 @@ export async function coachTip(input: { wave: number; hand: string[]; next: stri
   return haiku(system, user, "coach tip");
 }
 
+/**
+ * The AI's ambush: it reads your habits. It traps the lane where your revealed units went most (recent waves count
+ * double), with a 30% chance of a random lane so it can't be farmed. Wave 1 is a guess. Only the AI's own key and
+ * the contract ever see it: a miss is never revealed.
+ */
+export function aiTrap(waves: { cards: number[]; spots: number[] }[], rnd = Math.random): number {
+  const score = [0, 0, 0];
+  waves.forEach((w, wi) => {
+    for (let i = 0; i < 2; i++) {
+      const c = w.cards[i];
+      if (c === NONE || c >= ROSTER.length || ROSTER[c].archetype === 5) continue;
+      score[laneOfSpot(w.spots[i])] += wi >= waves.length - 2 ? 2 : 1;
+    }
+  });
+  const best = score.indexOf(Math.max(...score));
+  if (score[best] === 0 || rnd() < 0.3) return Math.floor(rnd() * 3);
+  return best;
+}
+
 export const describePlays = (cards: number[], spots: number[]) =>
   cards
-    .map((c, i) => (c === NONE || c >= ROSTER.length ? null : `${i < 2 ? "human" : "AI"} played ${ROSTER[c].ticker} (${["Tank", "Swarm", "Ranged", "Splash", "Support", "Spell"][ROSTER[c].archetype]}) at spot ${spots[i]}`))
+    .map((c, i) => (c === NONE || c >= ROSTER.length ? null : `${i < 2 ? "human" : "AI"} played ${ROSTER[c].ticker} (${["Tank", "Swarm", "Ranged", "Splash", "Support", "Spell"][ROSTER[c].archetype]}) at spot ${spots[i] & 7}${spots[i] & 8 ? " and walked into an ambush" : ""}${spots[i] & 16 ? " with a surge" : ""}`))
     .filter(Boolean)
     .join("; ");
 

@@ -19,10 +19,10 @@ import { privateKeyToAccount } from "viem/accounts";
 import type { ZamaSDK } from "@zama-fhe/sdk";
 import {
   AI_DECKS, MAX_WAVES, NONE, ROSTER, TOTAL_WAVES, WAVE_TICKS, type Wave, crownsOf, finalResult, needsSuddenDeath, replay,
-  resultTick, SPELL_SPOT_NAMES, UNIT_SPOT_NAMES, Archetype,
+  resultTick, SPELL_SPOT_NAMES, UNIT_SPOT_NAMES, Archetype, LANE_NAMES,
 } from "@mempire/sim";
 
-import { coachTip, decide, describePlays, taunt } from "./ai.ts";
+import { aiTrap, coachTip, decide, describePlays, taunt } from "./ai.ts";
 import { DOMAIN, Phase, TYPES, WAVE_WINDOW_S, chestHandles, getMatch, handOf, pendingHandles, relayer, type Written } from "./chain.ts";
 import { PROOF_DIR, STATE_DIR, requireKey } from "./config.ts";
 import { createFhe, encryptU8s, publicDecrypt, userDecrypt } from "./fhe.ts";
@@ -193,16 +193,17 @@ export function createMatches() {
     const handIds = hand.map((h) => clear.get(h)!);
     const board = replay(it.m.seed, undefined, it.m.waves, wave * WAVE_TICKS);
     const plan = decide(board, 1, handIds);
-    it.aiLog.push({ wave, hand: handIds, next: clear.get(next)!, plan: plan.why });
-    const enc = await encryptU8s(relSdk, rel.address, plan.plays);
+    const trap = aiTrap(it.m.waves);
+    it.aiLog.push({ wave, hand: handIds, next: clear.get(next)!, plan: `${plan.why}; ambush ${LANE_NAMES[trap]} lane` });
+    const enc = await encryptU8s(relSdk, rel.address, [...plan.plays, trap]);
     const deadline = deadlineS();
     const sig = await ai.signTypedData({
       domain: DOMAIN,
       types: TYPES,
       primaryType: "Seal",
-      message: { matchId: id, wave, seat: 1, playA: enc.handles[0], playB: enc.handles[1], deadline },
+      message: { matchId: id, wave, seat: 1, playA: enc.handles[0], playB: enc.handles[1], trap: enc.handles[2], deadline },
     });
-    const w = await rel.write("seal", [id, wave, 1, enc.handles[0], enc.handles[1], enc.proof, deadline, sig]);
+    const w = await rel.write("seal", [id, wave, 1, [enc.handles[0], enc.handles[1], enc.handles[2]], enc.proof, deadline, sig]);
     it.m.sealed[1] = true;
     tx(it, `wave ${wave + 1}: AI seal (encrypted)${resolved(w)}`, w);
   }
@@ -498,7 +499,7 @@ export function createMatches() {
     },
 
     /** A human's two sealed plays for the current wave (encrypted bound to the relayer, EIP-712 signed). */
-    async seal(id: string, address: Address, wave: number, playA: Hex, playB: Hex, proof: Hex, deadline: bigint, sig: Hex): Promise<Match> {
+    async seal(id: string, address: Address, wave: number, playA: Hex, playB: Hex, trap: Hex, proof: Hex, deadline: bigint, sig: Hex): Promise<Match> {
       const it = get(id);
       const seat = seatOf(it, address);
       const m = it.m;
@@ -508,7 +509,7 @@ export function createMatches() {
       m.sealed[seat] = true;
       touch(it);
       try {
-        const w = await rel.write("seal", [chainId(it), wave, seat, playA, playB, proof, deadline, sig]);
+        const w = await rel.write("seal", [chainId(it), wave, seat, [playA, playB, trap], proof, deadline, sig]);
         tx(it, `wave ${wave + 1}: ${m.seats[seat].name}'s seal (encrypted)${resolved(w)}`, w);
       } catch (e) {
         m.sealed[seat] = false;

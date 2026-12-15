@@ -41,6 +41,7 @@ export const TYPES = {
     { name: "seat", type: "uint8" },
     { name: "playA", type: "bytes32" },
     { name: "playB", type: "bytes32" },
+    { name: "trap", type: "bytes32" },
     { name: "deadline", type: "uint64" },
   ],
 } as const;

@@ -120,7 +120,7 @@ createServer(async (req, res) => {
         return send(
           res,
           200,
-          await matches.seal(id, addr(b.address), Number(b.wave), handle(b.playA, "playA"), handle(b.playB, "playB"), hex(b.proof, "proof"), big(b.deadline, "deadline"), sig(b.sig)),
+          await matches.seal(id, addr(b.address), Number(b.wave), handle(b.playA, "playA"), handle(b.playB, "playB"), handle(b.trap, "trap"), hex(b.proof, "proof"), big(b.deadline, "deadline"), sig(b.sig)),
         );
       default:
         return send(res, 404, { error: "not found" });

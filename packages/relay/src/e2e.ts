@@ -62,15 +62,16 @@ while (!["over", "error"].includes(m.phase)) {
     }
     // I play like the AI's heuristic would, from my seat.
     const plan = decide(replay(m.seed, undefined, m.waves, wave * WAVE_TICKS), 0, handIds);
-    const e = await encryptU8s(sdk, matches.relayer, plan.plays);
+    const trap = wave % 3; // ambush a lane each wave (left, right, centre, ...)
+    const e = await encryptU8s(sdk, matches.relayer, [...plan.plays, trap]);
     const sdl = deadline();
     const sig = await me.signTypedData({
       domain: DOMAIN,
       types: TYPES,
       primaryType: "Seal",
-      message: { matchId: id, wave, seat: 0, playA: e.handles[0], playB: e.handles[1], deadline: sdl },
+      message: { matchId: id, wave, seat: 0, playA: e.handles[0], playB: e.handles[1], trap: e.handles[2], deadline: sdl },
     });
-    m = await matches.seal(m.id, me.address, wave, e.handles[0], e.handles[1], e.proof, sdl, sig);
+    m = await matches.seal(m.id, me.address, wave, e.handles[0], e.handles[1], e.handles[2], e.proof, sdl, sig);
     log(`wave ${wave + 1}: sealed ${plan.picks.map((p) => `${name(p.card)}@${p.spot}`).join(", ") || "nothing"} (${plan.why})`);
   }
   await sleep(1500);

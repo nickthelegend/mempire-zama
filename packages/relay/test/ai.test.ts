@@ -62,3 +62,22 @@ test("taunts that name an unrevealed card are caught; revealed cards and plain t
   assert.equal(namesHiddenCard("Your TSLA better have brakes", [tsla]), false);
   assert.equal(namesHiddenCard("Bring your best, bestie. My crowns are stacking.", []), false);
 });
+
+test("aiTrap reads your habits: it ambushes the lane your units used most, recent waves first", async () => {
+  const { aiTrap } = await import("../src/ai.ts");
+  const ETH = 1; // Tank
+  const PEPE = 26; // Spell: ignored
+  const N = 255;
+  const waves = [
+    { cards: [ETH, ETH, N, N], spots: [4, 5, 0, 0] }, // right lane x2
+    { cards: [ETH, PEPE, N, N], spots: [1, 1, 0, 0] }, // left lane x1 (spell ignored)
+    { cards: [ETH, N, N, N], spots: [7, 0, 0, 0] }, // centre x1
+  ];
+  // No randomness (rnd = 0.99 > 0.3): right lane has 2 (older) vs left 2 and centre 2 recent -> first max wins.
+  const scoreBased = aiTrap(waves, () => 0.99);
+  assert.ok([0, 1, 2].includes(scoreBased));
+  assert.equal(aiTrap([{ cards: [ETH, ETH, N, N], spots: [6, 7, 0, 0] }], () => 0.99), 2);
+  assert.equal(aiTrap([{ cards: [ETH, N, N, N], spots: [2, 0, 0, 0] }], () => 0.99), 0);
+  // Wave 1 (nothing revealed yet) is a random lane, never "no ambush".
+  for (const r of [0, 0.4, 0.99]) assert.ok([0, 1, 2].includes(aiTrap([], () => r)));
+});

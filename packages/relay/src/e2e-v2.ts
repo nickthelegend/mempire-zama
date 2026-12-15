@@ -54,10 +54,12 @@ async function sendDeck(m: Match, me: PrivateKeyAccount, sdk: ReturnType<typeof 
 async function sealPlays(m: Match, me: PrivateKeyAccount, sdk: ReturnType<typeof createFhe>, wave: number, plays: [number, number]) {
   const id = BigInt(m.matchId!);
   const seat = m.seats.findIndex((s) => s.address === me.address);
-  const e = await encryptU8s(sdk, matches.relayer, plays);
+  // Each seat ambushes a lane too (wave-dependent, so some waves hit and some miss).
+  const trap = (wave + seat) % 3;
+  const e = await encryptU8s(sdk, matches.relayer, [...plays, trap]);
   const dl = deadline();
-  const sig = await me.signTypedData({ domain: DOMAIN, types: TYPES, primaryType: "Seal", message: { matchId: id, wave, seat, playA: e.handles[0], playB: e.handles[1], deadline: dl } });
-  await matches.seal(m.id, me.address, wave, e.handles[0], e.handles[1], e.proof, dl, sig);
+  const sig = await me.signTypedData({ domain: DOMAIN, types: TYPES, primaryType: "Seal", message: { matchId: id, wave, seat, playA: e.handles[0], playB: e.handles[1], trap: e.handles[2], deadline: dl } });
+  await matches.seal(m.id, me.address, wave, e.handles[0], e.handles[1], e.handles[2], e.proof, dl, sig);
 }
 
 async function myHand(m: Match, seat: number, sdk: ReturnType<typeof createFhe>) {
