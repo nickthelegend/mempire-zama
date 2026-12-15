@@ -5,8 +5,10 @@ import { sepolia } from "viem/chains";
 import { mempireAbi } from "../../contracts/abi/MempireArena.ts";
 import { CONTRACT, RPC_URL, requireKey } from "./config.ts";
 
-export const Phase = { None: 0, Deck: 1, Sealing: 2, Revealing: 3, Settling: 4, Chest: 5, Over: 6 } as const;
+export const Phase = { None: 0, Deck: 1, Sealing: 2, Revealing: 3, Settling: 4, Chest: 5, Over: 6, Review: 7 } as const;
 export const WAVE_WINDOW_S = 180;
+export const REVIEW_WINDOW_S = 600;
+export const DECK_WINDOW_S = 600;
 export const publicClient = createPublicClient({ chain: sepolia, transport: http(RPC_URL, { retryCount: 4 }) });
 export const contract = { address: CONTRACT, abi: mempireAbi } as const;
 
@@ -84,7 +86,7 @@ export async function chestHandles(id: bigint): Promise<[Hex, Hex]> {
 }
 
 /** Fixed limits for the FHE-heavy calls (a lagging node's estimate can miss the seal that makes a call resolve the wave). Only gas used is paid. */
-export const FHE_GAS: Record<string, bigint> = { submitDeck: 18_000_000n, seal: 16_000_000n, closeWave: 16_000_000n, settle: 2_500_000n };
+export const FHE_GAS: Record<string, bigint> = { submitDeck: 18_000_000n, seal: 18_000_000n, closeWave: 18_000_000n, settle: 1_000_000n, accept: 2_500_000n, finalize: 2_500_000n };
 
 export type TxLog = ReturnType<typeof parseEventLogs<typeof mempireAbi>>;
 export type Written = { hash: Hex; logs: TxLog; gas: bigint; block: bigint };
@@ -99,8 +101,8 @@ export function relayer() {
 }
 
 /** A gas top-up for a seat that sends its own moves: a whole match costs well under this at Sepolia gas prices. */
-export const SEAT_GAS = parseEther("0.0015");
-export const SEAT_GAS_MIN = parseEther("0.0006");
+export const SEAT_GAS = parseEther("0.001");
+export const SEAT_GAS_MIN = parseEther("0.0004");
 
 /** One writer per key, each with its own nonce queue. */
 export function makeWriter(account: LocalAccount) {
@@ -153,7 +155,7 @@ export function makeWriter(account: LocalAccount) {
 }
 
 /** A seat's own transaction, checked on-chain: sent by `from` to MempireArena, succeeded, and emitted `event`. */
-export async function verifySeatTx(hash: Hex, from: Address, event: "DeckSubmitted" | "Sealed"): Promise<Written> {
+export async function verifySeatTx(hash: Hex, from: Address, event: "DeckSubmitted" | "Sealed" | "Accepted" | "Disputed"): Promise<Written> {
   const rc = await publicClient.waitForTransactionReceipt({ hash, timeout: 240_000 });
   if (rc.status !== "success") throw new Error(`That transaction reverted (${hash})`);
   if (rc.from.toLowerCase() !== from.toLowerCase()) throw new Error("That transaction wasn't sent by your player key");

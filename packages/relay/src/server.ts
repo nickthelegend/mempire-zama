@@ -1,5 +1,6 @@
 /**
- * Mempire relay: runs the AI seat and submits every signed move to Sepolia. Players hold no ETH. See API.md.
+ * Mempire relay: runs the AI seat, reveals each wave with the KMS proof, proposes results and opens chests. Players send
+ * their own encrypted decks and seals (and sign results off) from their own keys; the relay tops their gas up. See API.md.
  *
  *   pnpm --filter @mempire/relay start      -> http://localhost:8797/api/info
  */
@@ -63,6 +64,19 @@ const big = (v: unknown, name: string) => {
   return BigInt(v);
 };
 
+/** New matches top up a fresh player key with Sepolia gas, so they are rate limited per client: a script can't drain
+ *  the relayer. 8 new matches (or joins) per 10 minutes per IP. */
+const recent = new Map<string, number[]>();
+function limit(req: IncomingMessage) {
+  const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?").split(",")[0].trim();
+  const now = Date.now();
+  const hits = (recent.get(ip) ?? []).filter((t) => now - t < 600_000);
+  if (hits.length >= 8) throw new Error("Too many new battles from here: try again in a few minutes");
+  hits.push(now);
+  recent.set(ip, hits);
+  if (recent.size > 5000) for (const [k, v] of recent) if (now - v[v.length - 1] > 600_000) recent.delete(k);
+}
+
 createServer(async (req, res) => {
   if (req.method === "OPTIONS") return send(res, 204, {});
   const url = new URL(req.url ?? "/", "http://x");
@@ -95,16 +109,18 @@ createServer(async (req, res) => {
     if (parts[0] !== "api" || parts[1] !== "matches") return send(res, 404, { error: "not found" });
     const requester = url.searchParams.get("address") ?? undefined;
     if (req.method === "GET" && !parts[2]) return send(res, 200, matches.list(addr(requester)));
-    if (req.method === "GET" && parts[2] && !parts[3]) return send(res, 200, matches.get(parts[2], requester));
+    if (req.method === "GET" && parts[2] && !parts[3]) return send(res, 200, await matches.get(parts[2], requester, url.searchParams.get("sig") ?? undefined));
     if (req.method !== "POST") return send(res, 404, { error: "not found" });
     const b = await body(req);
     if (!parts[2]) {
+      limit(req);
       const mode = b.mode === "friend" ? "friend" : "ai";
       return send(res, 200, await matches.create(addr(b.address), String(b.name ?? ""), mode));
     }
     const id = parts[2];
     switch (parts[3]) {
       case "join":
+        limit(req);
         return send(res, 200, await matches.join(id, addr(b.address), String(b.name ?? "")));
       case "coach":
         if (typeof b.on !== "boolean") throw new Error("on must be true or false");
@@ -115,6 +131,8 @@ createServer(async (req, res) => {
         return send(res, 200, await matches.deck(id, addr(b.address), handle(b.hash, "hash")));
       case "seal":
         return send(res, 200, await matches.seal(id, addr(b.address), handle(b.hash, "hash")));
+      case "review":
+        return send(res, 200, await matches.review(id, addr(b.address), handle(b.hash, "hash")));
       default:
         return send(res, 404, { error: "not found" });
     }

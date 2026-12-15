@@ -3,13 +3,15 @@
  * through the same match engine the HTTP API uses. Like the browser, it encrypts its deck and seals bound to its OWN
  * address and sends them from its own key (the relay only tops up its gas), decrypts its own hand through the KMS, and
  * checks the attacks v4 closes: the relayer can't send my deck for me, and the AI key can't re-use my encrypted deck in a
- * sham match it opens; the relayer and the AI are refused when they try to decrypt my hand. Prints every transaction
+ * sham match it opens; the relayer and the AI are refused when they try to decrypt my hand. v5: the relayer only
+ * proposes the result; if I lost, my script replays the public waves itself and signs the result off from my key (the
+ * relayer can't sign for me); if I won, the AI seat signs off. Prints every transaction
  * and writes docs/proof/v4/match-<id>.json.
  *
  *   pnpm --filter @mempire/relay e2e
  */
 import { privateKeyToAccount } from "viem/accounts";
-import { NONE, ROSTER, STARTER_DECK, WAVE_TICKS, replay } from "@mempire/sim";
+import { NONE, ROSTER, STARTER_DECK, WAVE_TICKS, finalResult, replay, resultTick } from "@mempire/sim";
 
 import { decide } from "./ai.ts";
 import { handOf, makeWriter, relayer } from "./chain.ts";
@@ -55,9 +57,25 @@ m = await matches.deck(m.id, me.address, dw.hash);
 log(`my deck sent from my own key: ${dw.hash} (gas ${dw.gas})`);
 
 let probed = false;
+let reviewed = false;
 const sealedWaves = new Set<number>();
 while (!["over", "error"].includes(m.phase)) {
-  m = matches.get(m.id);
+  m = await matches.get(m.id);
+  if (m.phase === "review" && m.result && !reviewed) {
+    reviewed = true;
+    const mine0 = finalResult(replay(m.seed, undefined, m.waves, resultTick(m.waves.length)));
+    log(`review: relayer proposed winner ${m.result.winner}, hash ${m.result.finalHash}; my replay: winner ${mine0.winner}, hash ${mine0.hash}`);
+    if (mine0.hash !== m.result.finalHash) throw new Error("my replay disagrees with the proposed result");
+    if (m.result.winner !== 0) {
+      await refused("the relayer signs the result off for me", () => rel.write("accept", [id, 0]));
+      const aw = await mine.write("accept", [id, 0]);
+      m = await matches.review(m.id, me.address, aw.hash);
+      log(`I lost: replay matches, signed the result off from my own key: ${aw.hash} (gas ${aw.gas})`);
+    } else {
+      await refused("I sign off my own win", () => mine.write("accept", [id, 0]));
+      log("I won: the AI seat signs the result off from its own key");
+    }
+  }
   if (m.phase === "sealing" && !sealedWaves.has(m.wave)) {
     const wave = m.wave;
     sealedWaves.add(wave);
@@ -86,9 +104,9 @@ while (!["over", "error"].includes(m.phase)) {
   await sleep(1500);
 }
 
-m = matches.get(m.id);
+m = await matches.get(m.id);
 m.waves.forEach((w, i) => log(`wave ${i + 1} revealed: me ${w.cards.slice(0, 2).map(name).join(",")} @ ${w.spots.slice(0, 2)} | AI ${w.cards.slice(2).map(name).join(",")} @ ${w.spots.slice(2)}`));
 for (const t of m.taunts) log(`AI taunt (wave ${t.wave + 1}): ${t.text}`);
 for (const t of m.txs) log(`tx ${t.label}: https://sepolia.etherscan.io/tx/${t.hash} (gas ${t.gas})`);
-log(`phase ${m.phase}${m.error ? `: ${m.error}` : ""}; result ${JSON.stringify(m.result)}; chest ${JSON.stringify(m.chest)}`);
+log(`phase ${m.phase}${m.error ? `: ${m.error}` : ""}; result ${JSON.stringify(m.result)}; review ${JSON.stringify(m.review)}; chest ${JSON.stringify(m.chest)}`);
 process.exit(m.phase === "over" ? 0 : 1);

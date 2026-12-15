@@ -11,7 +11,8 @@ export const REPO_ROOT = join(here, "..", "..", "..");
 // Keys live in gitignored .env files and are read by variable name only. Nothing here prints them.
 loadEnv({ path: join(REPO_ROOT, "packages", "relay", ".env"), quiet: true });
 loadEnv({ path: join(REPO_ROOT, "packages", "contracts", ".env"), quiet: true });
-loadEnv({ path: join(homedir(), ".config", "grokbot", "anthropic.env"), quiet: true });
+// Optional extra env file (e.g. a machine-wide API key file), named by MEMPIRE_EXTRA_ENV.
+if (process.env.MEMPIRE_EXTRA_ENV) loadEnv({ path: process.env.MEMPIRE_EXTRA_ENV.replace(/^~(?=\/)/, homedir()), quiet: true });
 
 export const RPC_URL = process.env.SEPOLIA_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
 const deployment = JSON.parse(
@@ -23,7 +24,7 @@ export const GEMS: Address | undefined = (process.env.MEMPIRE_GEMS_ADDRESS as Ad
 export const DEPLOY_BLOCK = BigInt(deployment.block);
 export const PORT = Number(process.env.MEMPIRE_RELAY_PORT ?? 8797);
 export const STATE_DIR = process.env.MEMPIRE_STATE_DIR ?? join(REPO_ROOT, "packages", "relay", "state");
-export const PROOF_DIR = process.env.MEMPIRE_PROOF_DIR ?? join(REPO_ROOT, "docs", "proof", "v4");
+export const PROOF_DIR = process.env.MEMPIRE_PROOF_DIR ?? join(REPO_ROOT, "docs", "proof", "v5");
 export const LLM_MODEL = process.env.MEMPIRE_LLM_MODEL ?? "claude-haiku-5-5";
 
 export function requireKey(name: string): Hex {

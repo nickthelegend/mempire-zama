@@ -6,6 +6,8 @@
  *   3. Daily streak claims for A and B (ERC-7984 Gems mint).
  *   4. The skin shop: B (short on Gems) buys neon and gets nothing; A (won a match) buys neon and owns it. Both read
  *      their encrypted balance and "owns" flag with their own key; the relayer is refused.
+ * v5: coach tips are served only to a request signed by the seat's key; each seat has its own coach key; every result
+ * is proposed by the relayer and signed off by the losing seat's own key after its own replay.
  * Writes docs/proof/match-<id>.json per match and docs/proof/e2e-v2.json.
  *
  *   pnpm --filter @mempire/relay e2e:v2
@@ -14,13 +16,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Hex, type PrivateKeyAccount, zeroHash } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { NONE, ROSTER, STARTER_DECK, WAVE_TICKS, replay } from "@mempire/sim";
+import { NONE, ROSTER, STARTER_DECK, WAVE_TICKS, finalResult, replay, resultTick } from "@mempire/sim";
 
 import { decide } from "./ai.ts";
 import { DOMAIN, TYPES, handOf, makeWriter, playByte } from "./chain.ts";
 import { CONTRACT, GEMS, PROOF_DIR, requireKey } from "./config.ts";
 import { createFhe, encryptU8s, tryDecrypt, userDecrypt } from "./fhe.ts";
-import { createMatches, type Match } from "./matches.ts";
+import { coachMessage, createMatches, type Match } from "./matches.ts";
 import { createPlayers } from "./players.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -66,6 +68,22 @@ async function myHand(m: Match, seat: number, sdk: ReturnType<typeof createFhe>)
   return { hand, next, ids: hand.map((h) => clear.get(h)!), nextId: clear.get(next)! };
 }
 
+/** Review: a losing human seat replays the public waves, checks the proposed hash and signs the result off. */
+const signedOff = new Set<string>();
+async function review(m: Match) {
+  if (m.phase !== "review" || !m.result || signedOff.has(m.id)) return;
+  const mine = finalResult(replay(m.seed, undefined, m.waves, resultTick(m.waves.length)));
+  check(mine.hash === m.result.finalHash, `[${m.id}] my replay gives the proposed hash ${mine.hash.slice(0, 10)} (winner ${m.result.winner})`);
+  signedOff.add(m.id);
+  for (const [seat, p] of m.seats.entries()) {
+    if (p.bot || seat === m.result.winner) continue;
+    const me = [A, B].find((k) => k.address === p.address)!;
+    const w = await makeWriter(me).write("accept", [BigInt(m.matchId!), seat]);
+    await matches.review(m.id, me.address, w.hash);
+    log(`[${m.id}] ${me === A ? "A" : "B"} signed the result off from its own key: ${w.hash}`);
+  }
+}
+
 // ------------------------------------------------------------------ 1. AI match with the coach
 
 async function aiMatch() {
@@ -81,20 +99,26 @@ async function aiMatch() {
   matches.emote(m.id, A.address, "lfg");
   const tips: unknown[] = [];
   const done = new Set<number>();
+  const sigA = await A.signMessage({ message: coachMessage(m.matchId!, A.address) });
   while (!["over", "error"].includes(m.phase)) {
-    m = matches.get(m.id);
+    m = await matches.get(m.id);
+    await review(m);
     if (m.phase === "sealing" && !done.has(m.wave) && !m.sealed[0]) {
       const wave = m.wave;
       done.add(wave);
       // Wait (up to 40 s) for the coach's tip for this wave, then follow it.
-      let v = matches.get(m.id, A.address);
+      let v = await matches.get(m.id, A.address, sigA);
       for (let i = 0; i < 40 && v.coach?.wave !== wave; i++) {
         await sleep(1000);
-        v = matches.get(m.id, A.address);
+        v = await matches.get(m.id, A.address, sigA);
       }
       check(v.coachOn === true, `wave ${wave + 1}: coach is on for A`);
-      const other = matches.get(m.id, B.address);
+      const other = await matches.get(m.id, B.address);
       check(other.coach === undefined, `wave ${wave + 1}: coach tip is hidden from anyone but A`);
+      const unsigned = await matches.get(m.id, A.address);
+      check(unsigned.coach === undefined, `wave ${wave + 1}: asking with A's address but no A signature gets no tip`);
+      const forged = await matches.get(m.id, A.address, await B.signMessage({ message: coachMessage(m.matchId!, A.address) }));
+      check(forged.coach === undefined, `wave ${wave + 1}: B signing as A gets no tip`);
       const mine = await myHand(m, 0, sdkA);
       let plays: [number, number];
       if (v.coach?.wave === wave) {
@@ -112,7 +136,7 @@ async function aiMatch() {
   }
   check(m.phase === "over", `[${m.id}] AI match finished on-chain (${m.error ?? JSON.stringify(m.result)})`);
   check(tips.length > 0, `[${m.id}] the coach suggested plays from A's decrypted hand (${tips.length} waves)`);
-  return { id: m.id, result: m.result, chest: m.chest, coachTips: tips, emotes: m.emotes, txs: m.txs };
+  return { id: m.id, result: m.result, review: m.review, chest: m.chest, coachTips: tips, emotes: m.emotes, txs: m.txs };
 }
 
 // ------------------------------------------------------------------ 2. Friend match
@@ -130,7 +154,8 @@ async function friendMatch() {
   let checked = false;
   const done = new Set<number>();
   while (!["over", "error"].includes(m.phase)) {
-    m = matches.get(m.id);
+    m = await matches.get(m.id);
+    await review(m);
     if (m.phase === "sealing" && !done.has(m.wave)) {
       const wave = m.wave;
       done.add(wave);
@@ -152,7 +177,7 @@ async function friendMatch() {
     await sleep(1500);
   }
   check(m.phase === "over", `[${m.id}] friend match finished on-chain (${m.error ?? JSON.stringify(m.result)})`);
-  return { id: m.id, matchId: m.matchId, result: m.result, chest: m.chest, emotes: m.emotes, txs: m.txs };
+  return { id: m.id, matchId: m.matchId, result: m.result, review: m.review, chest: m.chest, emotes: m.emotes, txs: m.txs };
 }
 
 // ------------------------------------------------------------------ run

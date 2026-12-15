@@ -16,7 +16,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Address, type Hex, zeroAddress } from "viem";
+import { type Address, type Hex, concat, keccak256, recoverMessageAddress, toHex, zeroAddress } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { ZamaSDK } from "@zama-fhe/sdk";
 import {
@@ -25,11 +25,11 @@ import {
 } from "@mempire/sim";
 
 import { aiTrap, coachTip, decide, describePlays, taunt } from "./ai.ts";
-import { DOMAIN, Phase, WAVE_WINDOW_S, chestHandles, getMatch, handOf, makeWriter, waveOf, pendingHandles, relayer, syncHead, verifySeatTx, type Written } from "./chain.ts";
+import { DECK_WINDOW_S, DOMAIN, Phase, REVIEW_WINDOW_S, WAVE_WINDOW_S, chestHandles, getMatch, handOf, makeWriter, waveOf, pendingHandles, relayer, syncHead, verifySeatTx, type Written } from "./chain.ts";
 import { PROOF_DIR, STATE_DIR, requireKey } from "./config.ts";
 import { createFhe, encryptU8s, publicDecrypt, userDecrypt } from "./fhe.ts";
 
-export type MatchPhase = "lobby" | "deck" | "dealing" | "sealing" | "revealing" | "settling" | "chest" | "over" | "error";
+export type MatchPhase = "lobby" | "deck" | "dealing" | "sealing" | "revealing" | "settling" | "review" | "chest" | "over" | "error";
 export const EMOTES = ["gg", "gm", "lfg", "wagmi", "hodl"] as const;
 type Tx = { label: string; hash: Hex; gas: number; at: number };
 type Coach = { wave: number; plays: { slot: number; spot: number }[]; text: string; source: "haiku" | "heuristic" };
@@ -49,12 +49,18 @@ export type Match = {
   deadline?: number;
   suddenDeath: boolean;
   result?: { winner: 0 | 1 | 2; crowns: [number, number]; finalHash: Hex };
+  /** v5: the relayer only proposes the result; the losing seat signs it off (or disputes) from its own key. */
+  review?: { until: number; accepted: [boolean, boolean]; disputed?: boolean; finalized?: boolean };
+  /** Ended by timeout (a deck never came, or nobody settled): nothing was paid. */
+  voided?: boolean;
   chest?: { card: number; rarity: number };
   taunts: { wave: number; text: string }[];
   emotes: { seat: 0 | 1; emote: string; at: number }[];
   txs: Tx[];
   createdAt: number;
 };
+/** What a seat signs (EIP-191) to read its own coach tips: the tips name cards in its hand. */
+export const coachMessage = (matchId: string, address: string) => `Mempire: show my coach tips for match ${matchId} (${address.toLowerCase()})`;
 export type MatchView = Match & { coach?: Coach; coachOn?: boolean; coachAddress?: Address };
 
 type Internal = {
@@ -83,13 +89,16 @@ export function createMatches() {
   const aiW = makeWriter(ai); // the AI seat sends its own deck and seals, like any player
   void rel.fund(ai.address).catch((e) => console.warn(`[relay] AI gas top-up failed: ${errMsg(e)}`));
   const coachKey = process.env.MEMPIRE_COACH_KEY as Hex | undefined;
-  const coach = coachKey ? privateKeyToAccount(coachKey) : undefined;
+  // One coach key per seat (the contract refuses one coach for both seats, so a tip can never carry the other hand).
+  const coaches = coachKey ? ([privateKeyToAccount(coachKey), privateKeyToAccount(keccak256(concat([coachKey, toHex("mempire-coach-seat-1")])))] as const) : undefined;
+  const coach = coaches?.[0];
   const relSdk = createFhe(rel.account); // public decryption
   let aiSdkCache: ZamaSDK | undefined;
   const aiSdk = () => (aiSdkCache ??= createFhe(ai));
-  let coachSdkCache: ZamaSDK | undefined;
-  const coachSdk = () => (coachSdkCache ??= createFhe(coach!));
+  const coachSdkCache: (ZamaSDK | undefined)[] = [undefined, undefined];
+  const coachSdk = (seat: 0 | 1) => (coachSdkCache[seat] ??= createFhe(coaches![seat]));
   const matches = new Map<string, Internal>();
+  const provenSigs = new Set<string>();
 
   // Player names, kept across restarts for the leaderboard.
   const namesFile = join(STATE_DIR, "players.json");
@@ -265,7 +274,7 @@ export function createMatches() {
     try {
       const id = chainId(it);
       const { hand, next } = await handOf(id, seat);
-      const clear = await userDecrypt(coachSdk(), [...hand, next]);
+      const clear = await userDecrypt(coachSdk(seat), [...hand, next]);
       if (!it.coachOn[seat] || it.m.wave !== wave || it.m.phase !== "sealing") return;
       const handIds = hand.map((h) => clear.get(h)!);
       const board = replay(it.m.seed, undefined, it.m.waves, wave * WAVE_TICKS);
@@ -318,6 +327,7 @@ export function createMatches() {
       }
       await it.decksDone;
       // Both decks dealt (each seat sends its own): the contract opens wave 1.
+      let voidedAt = false;
       await waitFor(it, async () => {
         await syncHead();
         const c = await getMatch(id);
@@ -325,8 +335,28 @@ export function createMatches() {
           it.m.decked[s] = true;
           touch(it);
         }
-        return c.phase !== Phase.Deck;
+        if (c.phase !== Phase.Deck) return true;
+        // A deck that never comes (a friend who never sent theirs, a closed tab): anyone may void the match after
+        // DECK_WINDOW, and the relay does, so nobody waits forever.
+        const until = (Number(c.createdAt) + DECK_WINDOW_S) * 1000;
+        if (m.deadline !== until) {
+          m.deadline = until;
+          touch(it);
+        }
+        if (Date.now() > until + 5000) {
+          tx(it, "void: a deck never arrived (nothing paid)", await rel.write("voidMatch", [id], { latest: true }));
+          voidedAt = true;
+          return true;
+        }
+        return false;
       }, 4000);
+      if (voidedAt) {
+        m.voided = true;
+        m.deadline = undefined;
+        m.phase = "over";
+        touch(it);
+        return;
+      }
 
       const ended = () => m.waves.length > 0 && replay(m.seed, undefined, m.waves, m.waves.length * WAVE_TICKS).phase === "ended";
       for (;;) {
@@ -421,12 +451,50 @@ export function createMatches() {
         m.phase = "settling";
         m.deadline = undefined;
         touch(it);
-        tx(it, final.winner < 2 ? "settle (+ FHE-random Gems to the winner)" : "settle (draw)", await rel.write("settle", [id, final.winner, final.crowns[0], final.crowns[1], final.hash]));
+        tx(it, final.winner < 2 ? "propose the result (nothing paid until the loser signs off)" : "propose a draw", await rel.write("settle", [id, final.winner, final.crowns[0], final.crowns[1], final.hash]));
         c = await getMatch(id);
       }
       const winner = Number(c.winner) as 0 | 1 | 2;
       m.result = { winner, crowns: [Number(c.crowns0), Number(c.crowns1)], finalHash: c.finalHash as Hex };
       touch(it);
+
+      // Review: the losing seat (both for a draw) replays the public waves itself and signs off, or disputes. The AI
+      // seat signs off a result it lost straight away (its own key); a human signs from the result screen, and if
+      // nobody answers the relay finalises once REVIEW_WINDOW is over.
+      if (c.phase === Phase.Review) {
+        m.phase = "review";
+        m.review = { until: (Number(c.settledAt) + REVIEW_WINDOW_S) * 1000, accepted: [c.accepted[0], c.accepted[1]] };
+        touch(it);
+        for (const s of [0, 1] as const) {
+          if (m.seats[s].bot && s !== winner && !c.accepted[s]) {
+            tx(it, `${m.seats[s].name} signs off the result it lost (its own key)`, await aiW.write("accept", [id, s]));
+          }
+        }
+        await waitFor(it, async () => {
+          await syncHead();
+          const k = await getMatch(id);
+          const acc: [boolean, boolean] = [k.accepted[0], k.accepted[1]];
+          if (acc[0] !== m.review!.accepted[0] || acc[1] !== m.review!.accepted[1]) {
+            m.review = { ...m.review!, accepted: acc };
+            touch(it);
+          }
+          if (k.phase !== Phase.Review) return true;
+          if (Date.now() > m.review!.until + 5000) {
+            tx(it, "finalize: review window passed with no dispute", await rel.write("finalize", [id], { latest: true }));
+            return true;
+          }
+          return false;
+        }, 3000);
+        c = await getMatch(id);
+        m.review = { ...m.review, accepted: [c.accepted[0], c.accepted[1]], disputed: c.disputed, finalized: !c.disputed };
+        touch(it);
+      }
+      if (c.disputed) {
+        m.phase = "over";
+        touch(it);
+        saveProof(it);
+        return;
+      }
 
       if (winner < 2) {
         const humanWon = !m.seats[winner].bot;
@@ -495,11 +563,12 @@ export function createMatches() {
     return m as Match;
   }
 
-  function view(it: Internal, requester?: string): MatchView {
+  function view(it: Internal, requester?: string, proven = false): MatchView {
     if (!requester || !coach) return it.m;
     const seat = it.m.seats.findIndex((s) => !s.bot && s.address !== zeroAddress && same(s.address, requester));
     if (seat < 0) return it.m;
-    return { ...it.m, coachOn: it.coachOn[seat], coachAddress: coach.address, ...(it.coachOn[seat] && it.coach[seat] ? { coach: it.coach[seat] } : {}) };
+    // The tip names cards in the seat's hand, so it is only served to a request signed by that seat's key.
+    return { ...it.m, coachOn: it.coachOn[seat], coachAddress: coaches![seat].address, ...(proven && it.coachOn[seat] && it.coach[seat] ? { coach: it.coach[seat] } : {}) };
   }
 
   // ------------------------------------------------------------------ API
@@ -566,6 +635,7 @@ export function createMatches() {
       if (mode === "friend") {
         it.m.id = newLobbyCode();
         matches.set(it.m.id, it);
+        touch(it); // saved, so an invite link survives a relay restart
         return it.m;
       }
       await start(it);
@@ -635,13 +705,13 @@ export function createMatches() {
       if (!coach) throw new Error("Setup required: MEMPIRE_COACH_KEY is missing on the relay");
       const it = get(id);
       const seat = seatOf(it, address);
-      const w = await rel.write("setCoach", [chainId(it), seat, coach.address, on, deadline, sig]);
+      const w = await rel.write("setCoach", [chainId(it), seat, coaches![seat].address, on, deadline, sig]);
       tx(it, `${it.m.seats[seat].name} ${on ? "opted the coach in (ACL grant)" : "opted the coach out"}`, w);
       it.coachOn[seat] = on;
       if (!on) it.coach[seat] = undefined;
       else if (it.m.phase === "sealing") void coachWave(it, seat, it.m.wave);
       touch(it);
-      return view(it, address);
+      return view(it, address, true);
     },
 
     emote(id: string, address: Address, emote: string): Match {
@@ -663,9 +733,35 @@ export function createMatches() {
       return it.m;
     },
 
-    get(id: string, requester?: string): MatchView {
-      if (matches.has(String(id))) return view(get(id), requester);
-      return archived(id);
+    /** A match. With `address` + `sig` (the seat's signature over coachMessage), the seat's own coach tip is included. */
+    async get(id: string, requester?: string, sig?: string): Promise<MatchView> {
+      if (!matches.has(String(id))) return archived(id);
+      const it = get(id);
+      let proven = false;
+      if (requester && sig && /^0x[0-9a-fA-F]{130}$/.test(sig)) {
+        const k = `${chainId(it)}:${requester.toLowerCase()}:${sig}`;
+        if (provenSigs.has(k)) proven = true;
+        else {
+          const signer = await recoverMessageAddress({ message: coachMessage(String(chainId(it)), requester), signature: sig as Hex }).catch(() => zeroAddress);
+          proven = same(signer, requester);
+          if (proven) provenSigs.add(k);
+        }
+      }
+      return view(it, requester, proven);
+    },
+
+    /** A losing seat signed the result off (accept) or disputed it, from its own key: checked on-chain and logged. */
+    async review(id: string, address: Address, hash: Hex): Promise<Match> {
+      const it = get(id);
+      const seat = seatOf(it, address);
+      if (it.m.txs.some((t) => t.hash === hash)) return it.m;
+      const w = await verifySeatTx(hash, address, "Accepted").catch(() => verifySeatTx(hash, address, "Disputed"));
+      const ev = w.logs.find((l) => l.eventName === "Accepted" || l.eventName === "Disputed")!;
+      const args = ev.args as { matchId: bigint; seat: number };
+      if (args.matchId !== chainId(it) || Number(args.seat) !== seat) throw new Error("That transaction is for another match or seat");
+      tx(it, ev.eventName === "Accepted" ? `${it.m.seats[seat].name} replayed the battle and signed the result off (own key)` : `${it.m.seats[seat].name} disputed the result (own key): nothing is paid`, w);
+      it.wake?.();
+      return it.m;
     },
 
     list(address: string) {
