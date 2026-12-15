@@ -943,19 +943,19 @@ function RevealStrip({ wave, index, mySeat, foe, myTrap }: { wave: { cards: numb
 }
 
 function DeckSealing({ step, phase, onRetry }: { step: { step: number; ms?: number; err?: string } | null; phase: string; onRetry: () => void }) {
-  const s = phase === "dealing" ? 4 : step?.step ?? 0;
+  // Sending the deck, the FHE shuffle and the deal all happen in one submitDeck transaction, so they tick together.
+  const s = Math.max(phase === "dealing" ? 3 : 0, step?.step ?? 0);
   const rows = [
     ["Encrypting your deck", step?.ms ? `${(step.ms / 1000).toFixed(1)} s` : ""],
-    ["Sending it from your key", ""],
-    ["Shuffling under FHE", ""],
-    ["Dealing your hand", ""],
+    ["Sending it from your key: one transaction shuffles under FHE and deals", ""],
+    ["Opening your hand with your key", ""],
   ];
   return (
     <div className="decksteps">
       <b className="display">Sealing the decks</b>
       {rows.map(([t, m], i) => (
-        <div key={i} className={`ds ${s > i + 1 || (phase === "dealing" && i < 3) ? "done" : s === i + 1 || (phase === "dealing" && i === 3) ? "now" : ""}`}>
-          <i>{s > i + 1 || (phase === "dealing" && i < 3) ? "✓" : s === i + 1 || (phase === "dealing" && i === 3) ? <span className="spin" /> : i + 1}</i>
+        <div key={i} className={`ds ${s > i + 1 ? "done" : s === i + 1 ? "now" : ""}`}>
+          <i>{s > i + 1 ? "✓" : s === i + 1 ? <span className="spin" /> : i + 1}</i>
           <span>{t}</span>
           {m ? <small>{m}</small> : null}
         </div>

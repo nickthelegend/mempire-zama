@@ -471,7 +471,7 @@ export function createMatches() {
       touch(it);
 
       // Review: the losing seat (both for a draw) replays the public waves itself and signs off, or disputes. The AI
-      // seat signs off a result it lost straight away (its own key); a human signs from the result screen, and if
+      // seat signs off a result it lost straight away (its key is held by the relay); a human signs from the result screen, and if
       // nobody answers the relay finalises once REVIEW_WINDOW is over.
       if (c.phase === Phase.Review) {
         m.phase = "review";
@@ -479,7 +479,7 @@ export function createMatches() {
         touch(it);
         for (const s of [0, 1] as const) {
           if (m.seats[s].bot && s !== winner && !c.accepted[s]) {
-            tx(it, `${m.seats[s].name} signs off the result it lost (its own key)`, await aiW.write("accept", [id, s]));
+            tx(it, `${m.seats[s].name} signs off the result it lost (key held by the relay)`, await aiW.write("accept", [id, s]));
           }
         }
         await waitFor(it, async () => {
