@@ -43,6 +43,11 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     uint8 public constant SUDDEN_DEATH_WAVES = 5;
     /// @dev After this long, anyone may close the wave: a seat that didn't seal plays nothing.
     uint64 public constant WAVE_WINDOW = 3 minutes;
+    /// @dev A proposed result can be disputed by the losing seat for this long; after it, anyone may finalise.
+    uint64 public constant REVIEW_WINDOW = 10 minutes;
+    /// @dev A match stuck waiting for a deck (or for the relayer to settle) may be voided by anyone after this.
+    uint64 public constant DECK_WINDOW = 10 minutes;
+    uint64 public constant SETTLE_WINDOW = 1 hours;
 
     enum Phase {
         None,
@@ -51,7 +56,8 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         Revealing, // both seats sealed (or the wave closed): card + spot of each play are publicly decryptable
         Settling, // the last wave is revealed: the relayer settles (or opens sudden death)
         Chest, // the winner's chest is rolled and publicly decryptable
-        Over
+        Over,
+        Review // a result is proposed: the losing seat may accept or dispute it before any reward is paid
     }
 
     bytes32 internal constant COACH_TYPEHASH =
@@ -95,6 +101,10 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         bytes32 finalHash;
         uint8 chestCard; // NONE until opened
         uint8 chestRarity;
+        uint64 settledAt; // when the result was proposed (Review), or when the last wave was revealed (Settling)
+        bool[2] accepted; // a losing seat signed off the proposed result (its own replay matched)
+        bool disputed; // a losing seat disputed the result: no rewards, no stats
+        bool voided; // ended by timeout: nothing was paid
     }
 
     struct Hidden {
@@ -144,6 +154,10 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     event WaveRevealed(uint256 indexed matchId, uint8 wave, uint8[4] cards, uint8[4] spots);
     event SuddenDeath(uint256 indexed matchId);
     event Settled(uint256 indexed matchId, uint8 winner, uint8 crowns0, uint8 crowns1, bytes32 finalHash);
+    event Accepted(uint256 indexed matchId, uint8 seat);
+    event Disputed(uint256 indexed matchId, uint8 seat, bytes32 replayHash);
+    event Finalized(uint256 indexed matchId, uint8 winner);
+    event Voided(uint256 indexed matchId, Phase at);
     event ChestRolled(uint256 indexed matchId, address winner);
     event ChestOpened(uint256 indexed matchId, address winner, uint8 card, uint8 rarity);
     event GemsSet(address gems);
@@ -168,6 +182,7 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     error BadSkin();
     error Used();
     error NotSeat();
+    error NotLoser();
 
     function _onlyRelayer() internal view {
         if (msg.sender != relayer) revert NotRelayer();
@@ -402,8 +417,10 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         return FHE.toBytes32(_hidden[id][seat].trap);
     }
 
-    /// @dev One play under FHE. card = hand[slot] (NONE when slot >= 4); then the Clash Royale cycle: the played slot
-    ///      takes the queue front, the queue shifts, and the played card goes to the back. All encrypted selects, so a
+    /// @dev One play under FHE. card = hand[slot] (NONE when slot >= 4); then the cycle: the played slot takes the queue
+    ///      front, the queue shifts, and the played card slips back into one of the last three queue places, picked by
+    ///      an FHE-random draw (1/4, 1/4, 1/2 for places 1, 2, 3). Its card is public once revealed, but where it went
+    ///      is not, so watching the reveals never tells anyone the hand or the next card. All encrypted selects, so a
     ///      card the seat doesn't hold can never come out.
     function _play(euint8[4] memory hand, euint8[4] memory queue, euint8 play) internal returns (euint8 card, euint8 spot) {
         euint8 slot = FHE.and(play, uint8(7));
@@ -416,10 +433,18 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
             card = FHE.select(hit, hand[k], card);
             hand[k] = FHE.select(hit, next, hand[k]);
         }
+        euint8 r = FHE.randEuint8(4);
+        ebool at1 = FHE.eq(r, 0);
+        ebool at2 = FHE.eq(r, 1);
+        ebool at3 = FHE.ge(r, 2);
+        // shifted queue s = [q1, q2, q3]; the played card goes in at place 1, 2 or 3
+        euint8 n1 = FHE.select(at1, card, queue[2]);
+        euint8 n2 = FHE.select(at1, queue[2], FHE.select(at2, card, queue[3]));
+        euint8 n3 = FHE.select(at3, card, queue[3]);
         queue[0] = FHE.select(played, queue[1], queue[0]);
-        queue[1] = FHE.select(played, queue[2], queue[1]);
-        queue[2] = FHE.select(played, queue[3], queue[2]);
-        queue[3] = FHE.select(played, card, queue[3]);
+        queue[1] = FHE.select(played, n1, queue[1]);
+        queue[2] = FHE.select(played, n2, queue[2]);
+        queue[3] = FHE.select(played, n3, queue[3]);
     }
 
     /// @notice Publish the wave's 8 revealed values with the KMS proof (anyone can call; the proof is what counts):
@@ -443,6 +468,7 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
             _openWave(m, id);
         } else {
             m.phase = Phase.Settling;
+            m.settledAt = uint64(block.timestamp);
         }
     }
 
@@ -466,9 +492,10 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         _openWave(m, id);
     }
 
-    /// @notice Settle the battle the relayer replayed from the revealed waves (winner 0/1, 2 = draw). Allowed after the
-    ///         last wave, or early while sealing if a king already fell. Anyone can check it by replaying the events.
-    ///         A winning seat gets a chest: a card id and a rarity roll drawn with FHE randomness.
+    /// @notice Propose the result the relayer replayed from the revealed waves (winner 0/1, 2 = draw). Allowed after the
+    ///         last wave, or early while sealing once a wave is revealed (a king fell). Nothing is paid yet: the match
+    ///         goes to Review, where the losing seat (both seats for a draw) can replay the public waves itself and
+    ///         accept() or dispute() with its own key. Rewards are paid on acceptance, or by anyone after REVIEW_WINDOW.
     function settle(uint256 id, uint8 winner, uint8 crowns0, uint8 crowns1, bytes32 finalHash) external {
         _onlyRelayer();
         Match storage m = _matches[id];
@@ -478,9 +505,68 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         m.crowns0 = crowns0;
         m.crowns1 = crowns1;
         m.finalHash = finalHash;
+        m.settledAt = uint64(block.timestamp);
+        m.phase = Phase.Review;
+        emit Settled(id, winner, crowns0, crowns1, finalHash);
+    }
+
+    /// @notice A losing seat (either seat for a draw) signs off the proposed result from its own key, typically after its
+    ///         browser replayed the public waves and got the same final hash. Once every losing seat accepted, rewards are paid.
+    function accept(uint256 id, uint8 seat) external {
+        Match storage m = _matches[id];
+        if (m.phase != Phase.Review) revert BadPhase();
+        if (seat > 1) revert BadSeat();
+        if (msg.sender != m.seats[seat]) revert NotSeat();
+        if (m.winner == seat) revert NotLoser();
+        m.accepted[seat] = true;
+        emit Accepted(id, seat);
+        if (m.winner < 2 || (m.accepted[0] && m.accepted[1])) _finalize(m, id);
+    }
+
+    /// @notice A losing seat disputes the proposed result (its replay gave another hash): the match ends with no rewards
+    ///         and no stats, and the event keeps the replay hash the seat computed.
+    function dispute(uint256 id, uint8 seat, bytes32 replayHash) external {
+        Match storage m = _matches[id];
+        if (m.phase != Phase.Review) revert BadPhase();
+        if (seat > 1) revert BadSeat();
+        if (msg.sender != m.seats[seat]) revert NotSeat();
+        if (m.winner == seat) revert NotLoser();
+        m.disputed = true;
+        m.phase = Phase.Over;
+        emit Disputed(id, seat, replayHash);
+    }
+
+    /// @notice After REVIEW_WINDOW without a dispute, anyone may finalise the proposed result.
+    function finalize(uint256 id) external {
+        Match storage m = _matches[id];
+        if (m.phase != Phase.Review) revert BadPhase();
+        if (block.timestamp < m.settledAt + REVIEW_WINDOW) revert TooEarly();
+        _finalize(m, id);
+    }
+
+    /// @notice Anyone may end a stuck match with nothing paid: a deck never arrived (DECK_WINDOW after creation), or the
+    ///         relayer never settled (SETTLE_WINDOW after the last reveal). Live waves can always be closed by closeWave.
+    function voidMatch(uint256 id) external {
+        Match storage m = _matches[id];
+        Phase at = m.phase;
+        if (at == Phase.Deck) {
+            if (block.timestamp < m.createdAt + DECK_WINDOW) revert TooEarly();
+        } else if (at == Phase.Settling) {
+            if (block.timestamp < m.settledAt + SETTLE_WINDOW) revert TooEarly();
+        } else {
+            revert BadPhase();
+        }
+        m.voided = true;
+        m.phase = Phase.Over;
+        emit Voided(id, at);
+    }
+
+    /// @dev Pays the accepted result: stats, and for a win an FHE-random Gems reward plus an FHE-rolled chest.
+    function _finalize(Match storage m, uint256 id) internal {
+        uint8 winner = m.winner;
         _stats[m.seats[0]].games++;
         _stats[m.seats[1]].games++;
-        emit Settled(id, winner, crowns0, crowns1, finalHash);
+        emit Finalized(id, winner);
         if (winner < 2) {
             _stats[m.seats[winner]].wins++;
             if (address(gems) != address(0)) {
@@ -545,7 +631,8 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         Match storage m = _matches[id];
         if (m.phase == Phase.None || m.phase == Phase.Over) revert BadPhase();
         if (seat > 1) revert BadSeat();
-        if (on && (coach == address(0) || coach == m.seats[1 - seat])) revert BadSeats();
+        // The opponent can't coach you, and one coach can't serve both seats (it would carry one hand into the other's tips).
+        if (on && (coach == address(0) || coach == m.seats[1 - seat] || coach == _coach[id][1 - seat])) revert BadSeats();
         bytes32 digest = _checkSig(m.seats[seat], keccak256(abi.encode(COACH_TYPEHASH, id, seat, coach, on, deadline)), deadline, sig);
         _use(digest);
         _coach[id][seat] = on ? coach : address(0);

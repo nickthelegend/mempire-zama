@@ -6,7 +6,7 @@ import { ethers, fhevm } from "hardhat";
 import { AI_DECKS, ROSTER_SIZE, STARTER_DECK, rarityOfRoll } from "../shared/roster";
 import type { MempireArena, MempireGems } from "../types";
 
-const Phase = { None: 0, Deck: 1, Sealing: 2, Revealing: 3, Settling: 4, Chest: 5, Over: 6 } as const;
+const Phase = { None: 0, Deck: 1, Sealing: 2, Revealing: 3, Settling: 4, Chest: 5, Over: 6, Review: 7 } as const;
 const NONE = 255;
 const play = (slot: number, spot: number) => slot | (spot << 3);
 const NO_TRAP = 3;
@@ -95,6 +95,18 @@ describe("MempireArena", function () {
     return z.waveOf(id, wave);
   }
 
+  /** The relayer proposes a win for the human, and the AI seat (the loser) signs it off: rewards are paid. */
+  async function settleWin(id: bigint, crowns0 = 1, hash = ethers.ZeroHash) {
+    await (await z.connect(relayer).settle(id, 0, crowns0, 0, hash)).wait();
+    return (await (await z.connect(ai).accept(id, 1)).wait())!;
+  }
+
+  async function oneWaveAt(id: bigint, w: number) {
+    await seal(id, w, 0, play(4, 0), play(4, 0));
+    await seal(id, w, 1, play(4, 0), play(4, 0));
+    await publishWave(id, w);
+  }
+
   /** One wave where nobody plays: an early settle (a king fell) needs at least one revealed wave. */
   async function oneWave(id: bigint) {
     await seal(id, 0, 0, play(4, 0), play(4, 0));
@@ -116,14 +128,25 @@ describe("MempireArena", function () {
     return id;
   }
 
-  /** The plaintext model of one play: the same cycle the contract runs under FHE. */
-  function model(s: { hand: number[]; queue: number[] }, p: number) {
+  type Seat = { hand: number[]; queue: number[] };
+  /** The plaintext model of one play: the played slot takes the queue front, and the played card slips into queue
+   *  place 1, 2 or 3 (FHE-random). Returns the card and every state the contract may be in afterwards. */
+  function model(s: Seat, p: number): { card: number; next: Seat[] } {
     const slot = p & 7;
-    if (slot >= 4) return NONE;
+    if (slot >= 4) return { card: NONE, next: [s] };
     const card = s.hand[slot];
-    s.hand[slot] = s.queue[0];
-    s.queue = [s.queue[1], s.queue[2], s.queue[3], card];
-    return card;
+    const hand = [...s.hand];
+    hand[slot] = s.queue[0];
+    const rest = s.queue.slice(1);
+    const next = [1, 2, 3].map((at) => ({ hand, queue: [...rest.slice(0, at), card, ...rest.slice(at)] }));
+    return { card, next };
+  }
+  /** Two plays in one wave: the cards (deterministic: the queue front never depends on the draw) and every outcome. */
+  function modelWave(s: Seat, a: number, b: number) {
+    const A = model(s, a);
+    const outs = A.next.map((st) => model(st, b));
+    const key = (x: Seat) => JSON.stringify(x);
+    return { cards: [A.card, outs[0].card], states: new Set(outs.flatMap((o) => o.next.map(key))), key };
   }
 
   it("deals a shuffled permutation of each deck; only the seat can read its hand and next card", async function () {
@@ -192,10 +215,11 @@ describe("MempireArena", function () {
     expect(m.wave).to.equal(1);
   });
 
-  it("cycles like Clash Royale over several waves, including the same slot played twice", async function () {
+  it("cycles over several waves, including the same slot played twice; played cards return at an FHE-random place", async function () {
     const id = await ready();
-    const model0 = await state(id, 0);
-    const model1 = await state(id, 1);
+    let model0 = await state(id, 0);
+    let model1 = await state(id, 1);
+    const places = new Set<number>();
     const script: [number, number, number, number][] = [
       [play(0, 1), play(0, 2), play(3, 7), play(1, 0)], // human plays slot 0 twice: the card, then its refill
       [play(1, 3), play(5, 0), play(2, 6), play(2, 6)],
@@ -204,15 +228,23 @@ describe("MempireArena", function () {
     ];
     for (let w = 0; w < script.length; w++) {
       const [a0, b0, a1, b1] = script[w];
-      const want = [model(model0, a0), model(model0, b0), model(model1, a1), model(model1, b1)];
+      const m0 = modelWave(model0, a0, b0);
+      const m1 = modelWave(model1, a1, b1);
       await seal(id, w, 0, a0, b0);
       note("seal (2nd, + FHE resolve)", (await seal(id, w, 1, a1, b1)).gasUsed);
       const [cards, spots] = await publishWave(id, w);
-      expect(cards.map(Number)).to.deep.equal(want);
+      expect(cards.map(Number)).to.deep.equal([...m0.cards, ...m1.cards]);
       expect(spots.map((n) => Number(n) & 7)).to.deep.equal([a0 >> 3, b0 >> 3, a1 >> 3, b1 >> 3]);
-      expect(await state(id, 0)).to.deep.equal(model0);
-      expect(await state(id, 1)).to.deep.equal(model1);
+      const now0 = await state(id, 0);
+      const now1 = await state(id, 1);
+      expect(m0.states.has(m0.key(now0))).to.equal(true);
+      expect(m1.states.has(m1.key(now1))).to.equal(true);
+      // where the last played card of seat 0 landed (its place in the queue), to see the draw vary
+      if (m0.cards[1] !== NONE) places.add(now0.queue.lastIndexOf(m0.cards[1]));
+      model0 = now0;
+      model1 = now1;
     }
+    expect(places.size).to.be.greaterThan(1); // not always the back: the place is drawn, not fixed
     expect((await z.getMatch(id)).phase).to.equal(Phase.Settling);
     // Over 8 plays from slot 0 twice etc., every card that came out was in the deck.
     const all = await Promise.all([0, 1, 2, 3].map((w) => z.waveOf(id, w)));
@@ -376,8 +408,14 @@ describe("MempireArena", function () {
     expect((await z.getMatch(id)).phase).to.equal(Phase.Settling);
     await expect(z.connect(relayer).settle(id, 3, 0, 0, ethers.ZeroHash)).to.be.revertedWithCustomError(z, "BadResult");
     const hash = ethers.id("final");
-    const rc = (await (await z.connect(relayer).settle(id, 0, 1, 0, hash)).wait())!;
-    note("settle (+ FHE chest roll)", rc.gasUsed);
+    note("settle (proposes, pays nothing)", (await (await z.connect(relayer).settle(id, 0, 1, 0, hash)).wait())!.gasUsed);
+    expect((await z.getMatch(id)).phase).to.equal(Phase.Review);
+    expect((await z.statsOf(human.address)).map(Number)).to.deep.equal([0, 0]); // nothing counted before review
+    // The winner can't sign off its own win, and only the seat's own key can sign for it.
+    await expect(z.connect(human).accept(id, 0)).to.be.revertedWithCustomError(z, "NotLoser");
+    await expect(z.connect(relayer).accept(id, 1)).to.be.revertedWithCustomError(z, "NotSeat");
+    await expect(z.connect(outsider).finalize(id)).to.be.revertedWithCustomError(z, "TooEarly");
+    note("accept (+ Gems mint + FHE chest)", (await (await z.connect(ai).accept(id, 1)).wait())!.gasUsed);
     const m = await z.getMatch(id);
     expect(m.phase).to.equal(Phase.Chest);
     expect(m.winner).to.equal(0);
@@ -397,12 +435,16 @@ describe("MempireArena", function () {
     expect((await z.getMatch(id)).chestRarity).to.equal(rarityOfRoll(Number(r.clearValues[roll as never])));
   });
 
-  it("a draw settles with no chest; an early king kill can settle mid-match", async function () {
+  it("a draw needs both seats (or the window) and has no chest; an early settle mid-match still goes to review", async function () {
     const id = await ready();
     // Not before a single wave has been revealed: the relayer can't end a match at wave 0.
     await expect(z.connect(relayer).settle(id, 2, 0, 0, ethers.ZeroHash)).to.be.revertedWithCustomError(z, "BadPhase");
     await oneWave(id);
     await (await z.connect(relayer).settle(id, 2, 0, 0, ethers.ZeroHash)).wait();
+    expect((await z.getMatch(id)).phase).to.equal(Phase.Review);
+    await (await z.connect(human).accept(id, 0)).wait();
+    expect((await z.getMatch(id)).phase).to.equal(Phase.Review); // a draw: the other seat must sign off too
+    await (await z.connect(ai).accept(id, 1)).wait();
     expect((await z.getMatch(id)).phase).to.equal(Phase.Over);
     expect((await z.statsOf(human.address)).map(Number)).to.deep.equal([1, 0]);
     await expect(z.connect(relayer).createMatch(human.address, human.address)).to.be.revertedWithCustomError(z, "BadSeats");
@@ -420,7 +462,7 @@ describe("MempireArena", function () {
       await submitDeck(id, 1, AI_DECKS[i % 3]);
       await submitDeck(id, 0, STARTER_DECK);
       await oneWave(id);
-      await (await z.connect(relayer).settle(id, 0, 3, 0, ethers.ZeroHash)).wait();
+      await settleWin(id, 3);
       const [card, roll] = await z.chestHandles(id);
       const r = await fhevm.publicDecrypt([card, roll]);
       await (await z.publishChest(id, r.abiEncodedClearValues, r.decryptionProof)).wait();
@@ -458,6 +500,11 @@ describe("MempireArena", function () {
     const rc = (await (await z.connect(relayer).claimDaily(who.address, day, dl, sig)).wait())!;
     note("claimDaily (+ ERC-7984 mint)", rc.gasUsed);
     return rc;
+  }
+  async function buyRc(who: HardhatEthersSigner, skin: number) {
+    const dl = await deadline();
+    const sig = await who.signTypedData(domain(), BuyT, { player: who.address, skin, deadline: dl });
+    return (await z.connect(relayer).buySkin(who.address, skin, dl, sig)).wait();
   }
   async function buy(who: HardhatEthersSigner, skin: number) {
     const dl = await deadline();
@@ -511,6 +558,12 @@ describe("MempireArena", function () {
       const sig = await human.signTypedData(domain(), CoachT, { matchId: id, seat: 0, coach: ai.address, on: true, deadline: dl });
       await expect(z.connect(relayer).setCoach(id, 0, ai.address, true, dl, sig)).to.be.revertedWithCustomError(z, "BadSeats");
     }
+    // One coach can't serve both seats: it would carry seat 0's hand into its tips for seat 1.
+    {
+      const dl = await deadline();
+      const sig = await ai.signTypedData(domain(), CoachT, { matchId: id, seat: 1, coach: coach.address, on: true, deadline: dl });
+      await expect(z.connect(relayer).setCoach(id, 1, coach.address, true, dl, sig)).to.be.revertedWithCustomError(z, "BadSeats");
+    }
     // After a refill the new card is granted too, again only once the opponent has sealed the new wave.
     await seal(id, 0, 0, play(2, 1), play(4, 0));
     await publishWave(id, 0);
@@ -543,7 +596,7 @@ describe("MempireArena", function () {
       const id = await ready();
       const before = await balanceOf(human);
       await oneWave(id);
-      await (await z.connect(relayer).settle(id, 0, 1, 0, ethers.ZeroHash)).wait();
+      await settleWin(id);
       const r = Number(await fhevm.userDecryptEuint(FhevmType.euint64, await z.rewardOf(id), gemsAddress, human));
       expect(r).to.be.within(50, 81);
       expect(await balanceOf(human)).to.equal(before + r);
@@ -559,6 +612,88 @@ describe("MempireArena", function () {
     note("GEM confidentialTransfer", rc.gasUsed);
     expect(await balanceOf(human)).to.equal(bal - 7);
     expect(await balanceOf(outsider)).to.equal(7);
+  });
+
+  it("result review: the loser disputes a wrong result and nothing is paid; unanswered results finalise after the window", async function () {
+    // A dispute: the human (proposed loser) replayed and got another hash.
+    const id = await ready();
+    await oneWave(id);
+    await (await z.connect(relayer).settle(id, 1, 0, 1, ethers.id("relayer says AI won"))).wait();
+    await expect(z.connect(ai).dispute(id, 1, ethers.ZeroHash)).to.be.revertedWithCustomError(z, "NotLoser");
+    await expect(z.connect(outsider).dispute(id, 0, ethers.ZeroHash)).to.be.revertedWithCustomError(z, "NotSeat");
+    const rc = (await (await z.connect(human).dispute(id, 0, ethers.id("my replay"))).wait())!;
+    note("dispute", rc.gasUsed);
+    const m = await z.getMatch(id);
+    expect(m.phase).to.equal(Phase.Over);
+    expect(m.disputed).to.equal(true);
+    expect((await z.statsOf(ai.address)).map(Number)).to.deep.equal([0, 0]); // no win counted
+    expect(await z.rewardOf(id)).to.equal(ethers.ZeroHash); // no Gems minted
+    await expect(z.connect(human).accept(id, 0)).to.be.revertedWithCustomError(z, "BadPhase");
+    // Nobody answers: anyone finalises after REVIEW_WINDOW.
+    const id2 = await ready();
+    await oneWave(id2);
+    await (await z.connect(relayer).settle(id2, 1, 0, 1, ethers.ZeroHash)).wait();
+    await ethers.provider.send("evm_increaseTime", [9 * 60]);
+    await ethers.provider.send("evm_mine", []);
+    await expect(z.connect(outsider).finalize(id2)).to.be.revertedWithCustomError(z, "TooEarly");
+    await ethers.provider.send("evm_increaseTime", [61]);
+    note("finalize (window passed)", (await (await z.connect(outsider).finalize(id2)).wait())!.gasUsed);
+    expect((await z.getMatch(id2)).phase).to.equal(Phase.Chest);
+    expect((await z.statsOf(ai.address)).map(Number)).to.deep.equal([1, 1]);
+    await expect(z.connect(human).dispute(id2, 0, ethers.ZeroHash)).to.be.revertedWithCustomError(z, "BadPhase");
+  });
+
+  it("stuck matches: anyone can void a match whose deck never came, or that the relayer never settled", async function () {
+    const id = await create();
+    await submitDeck(id, 1, AI_DECKS[0]); // the friend never sends a deck
+    await expect(z.connect(outsider).voidMatch(id)).to.be.revertedWithCustomError(z, "TooEarly");
+    await ethers.provider.send("evm_increaseTime", [10 * 60 + 1]);
+    await (await z.connect(outsider).voidMatch(id)).wait();
+    let m = await z.getMatch(id);
+    expect(m.phase).to.equal(Phase.Over);
+    expect(m.voided).to.equal(true);
+    await expect(z.connect(human).submitDeck(...(await deckArgs(id, 0, STARTER_DECK, human)))).to.be.revertedWithCustomError(z, "BadPhase");
+    // Live waves are never voidable (closeWave handles them); a finished last wave the relayer sits on is.
+    const id2 = await ready();
+    await expect(z.connect(outsider).voidMatch(id2)).to.be.revertedWithCustomError(z, "BadPhase");
+    for (let w = 0; w < 4; w++) await oneWaveAt(id2, w);
+    await expect(z.connect(outsider).voidMatch(id2)).to.be.revertedWithCustomError(z, "TooEarly");
+    await ethers.provider.send("evm_increaseTime", [3600 + 1]);
+    await (await z.connect(outsider).voidMatch(id2)).wait();
+    m = await z.getMatch(id2);
+    expect([Number(m.phase), m.voided]).to.deep.equal([Phase.Over, true]);
+    expect((await z.statsOf(human.address)).map(Number)).to.deep.equal([0, 0]);
+  });
+
+  it("HCU budget: every FHE transaction stays inside the coprocessor's per-transaction limits", async function () {
+    // Zama's limits per transaction: 20,000,000 HCU in total and 5,000,000 HCU of sequential depth.
+    const MAX = 20_000_000;
+    const DEPTH = 5_000_000;
+    const rows: [string, number, number][] = [];
+    const meter = (label: string, rc: Awaited<ReturnType<typeof seal>>) => {
+      const h = fhevm.computeTransactionHCU(rc as never);
+      rows.push([label, h.globalHCU, h.maxHCUDepth]);
+      expect(h.globalHCU, label).to.be.lessThan(MAX);
+      expect(h.maxHCUDepth, label).to.be.lessThan(DEPTH);
+    };
+    const id = await create();
+    meter("submitDeck (first seat)", (await (await z.connect(ai).submitDeck(...(await deckArgs(id, 1, AI_DECKS[0], ai)))).wait())!);
+    meter("submitDeck (opens wave 0)", (await (await z.connect(human).submitDeck(...(await deckArgs(id, 0, STARTER_DECK, human)))).wait())!);
+    const s0 = await state(id, 0);
+    const unit = s0.hand.findIndex((c) => !SPELLS.includes(c));
+    meter("seal (first seat)", await seal(id, 0, 0, play(unit, 1), play((unit + 1) % 4, 6), 0));
+    meter("seal (second, resolves the wave)", await seal(id, 0, 1, play(0, 4), play(1, 2), 1));
+    await publishWave(id, 0);
+    await (await z.connect(relayer).settle(id, 0, 1, 0, ethers.ZeroHash)).wait();
+    meter("accept (Gems mint + chest roll)", (await (await z.connect(ai).accept(id, 1)).wait())!);
+    const id2 = await ready();
+    await seal(id2, 0, 0, play(0, 1), play(1, 2));
+    await ethers.provider.send("evm_increaseTime", [181]);
+    meter("closeWave (resolves the wave)", (await (await z.connect(outsider).closeWave(id2)).wait())!);
+    meter("claimDaily (Gems mint)", await daily(human));
+    meter("buySkin (encrypted burn)", (await buyRc(human, 1))!);
+    console.log("\n      HCU per transaction (limit 20,000,000 total / 5,000,000 depth):");
+    for (const [k, g, d] of rows) console.log(`        ${k.padEnd(34)} ${String(g).padStart(10)}  depth ${String(d).padStart(9)}`);
   });
 
   it("daily claims: once per UTC day, streaks grow day after day and reset after a gap", async function () {
@@ -593,7 +728,7 @@ describe("MempireArena", function () {
     // Win a match: +50..81.
     const id = await ready();
     await oneWave(id);
-    await (await z.connect(relayer).settle(id, 0, 1, 0, ethers.ZeroHash)).wait();
+    await settleWin(id);
     const bal = await balanceOf(human);
     expect(bal).to.be.at.least(60);
     expect(await buy(human, 1)).to.equal(true);

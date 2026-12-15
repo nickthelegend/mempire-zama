@@ -27,7 +27,7 @@ async function main() {
   const out = {
     network: network.name,
     chainId: Number((await ethers.provider.getNetwork()).chainId),
-    version: 3,
+    version: 5,
     MempireArena: arena,
     MempireGems: gems,
     relayer: deployer.address,

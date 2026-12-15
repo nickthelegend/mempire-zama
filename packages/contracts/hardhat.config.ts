@@ -16,7 +16,7 @@ const config: HardhatUserConfig = {
   solidity: {
     version: "0.8.27",
     settings: {
-      optimizer: { enabled: true, runs: 200 },
+      optimizer: { enabled: true, runs: 1 },
       evmVersion: "cancun",
       viaIR: true,
       metadata: { bytecodeHash: "none" },
