@@ -482,7 +482,13 @@ function tagMaterial(label: string, sub: string, color: string): THREE.SpriteMat
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.font = `44px ${font}`;
+  // Shrink long labels ("RIGHT BRIDGE") until they fit inside the 248px tag.
+  let size = 44;
+  ctx.font = `${size}px ${font}`;
+  while (size > 24 && ctx.measureText(label).width > 214) {
+    size -= 2;
+    ctx.font = `${size}px ${font}`;
+  }
   const w = Math.min(248, Math.max(ctx.measureText(label).width, sub ? 150 : 0) + 34);
   ctx.fillStyle = 'rgba(10, 8, 34, 0.86)';
   ctx.strokeStyle = color;
