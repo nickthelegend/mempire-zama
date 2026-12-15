@@ -7,8 +7,8 @@ official FHEVM Hardhat mock (no hand-written stubs).
 
 | Suite | Command | Result |
 |---|---|---|
-| Contracts (FHEVM mock) | `pnpm --filter @mempire/contracts test` | 18 passing |
-| Sim (engine, Sealed Waves, replay) | `pnpm --filter @mempire/sim test` | 8 passing |
+| Contracts (FHEVM mock) | `pnpm --filter @mempire/contracts test` | 19 passing |
+| Sim (engine, Sealed Waves, replay) | `pnpm --filter @mempire/sim test` | 9 passing |
 | Relay (AI planner, coach) | `pnpm --filter @mempire/relay test` | 4 passing |
 | Web | `pnpm --filter @mempire/web exec tsc --noEmit` + `vite build` | clean |
 
@@ -20,6 +20,60 @@ v3 adds fog of war: an ambush flags only the enemy units that walk into its lane
 trap reveals nothing and each trap is user-decryptable by its own seat only (enemy, relayer and public decryption are
 refused); the surge roll is the same for both of a seat's plays and is random across 40 rolls; a timed-out seat sets no
 ambush; swapping only the trap ciphertext under a seat's signature is rejected.
+v4 adds: only the seat's own key can submit its deck or seal (`NotSeat` for anyone else, the relayer included); a player's
+encrypted deck can't be re-used by another key in a sham match (the input proof is bound to the seat that encrypted it);
+the coach is granted a hand only after the opponent has sealed that wave; settle needs at least one revealed wave.
+
+## Sepolia v4: players send their own encrypted moves (`pnpm --filter @mempire/relay e2e`)
+
+Contracts: MempireArena v4 `0xADc451Ce428b279fFb4258D1576ff49cc67cb941`, MempireGems `0x20D17ed75E89435Cc288CfCD20F773AEb85Cfd9F`
+(Dec 15). Proof file: [docs/proof/v4/match-3.json](docs/proof/v4/match-3.json).
+
+The script plays a whole match on Sepolia as a fresh player key against the AI seat, and tries the attacks v4 closes:
+
+- the relayer submits the player's encrypted deck for them: **refused** on-chain (`NotSeat`);
+- the relayer opens a sham match where the AI key is seat 0 and deals itself the player's encrypted deck: **refused**
+  (the ciphertexts' input proof is bound to the player's address);
+- the relayer and the AI key try to user-decrypt the player's hand and next card: **refused** by the Zama KMS
+  (`NOT_ENTITLED`).
+
+Then 21 transactions: decks (each sent by its own key), five waves (crowns were level after four: sudden death), the
+reveals with KMS proofs, settle and the FHE chest. Result: Mempire AI won 1–0 on crowns, replayed hash `0x…5ed1b4ca`.
+
+| Step | Tx |
+|---|---|
+| createMatch | [0xba7432a4…](https://sepolia.etherscan.io/tx/0xba7432a49573914e10d4fe919f5e7b70b146eedb361108f2d6ff13a9e32d74d9) |
+| AI deck (encrypted, FHE dedupe + shuffle + deal) | [0xa0c60a0f…](https://sepolia.etherscan.io/tx/0xa0c60a0f54661090bcb701823a14c28dcedaad8dd72455808f73aa5cc983e99a) |
+| e2e's deck, sent by their own key (encrypted, FHE dedupe + shuffle + deal) | [0x0e932029…](https://sepolia.etherscan.io/tx/0x0e9320292274eca851be6af38810c8b66449d70d2287c0cc9a65b841bb309ff3) |
+| wave 1: AI seal (encrypted) | [0x3f20b7ed…](https://sepolia.etherscan.io/tx/0x3f20b7ed71a4c2df122fa15a4081a3ba2e8fa2a13a7c683a33e726f3e31d9470) |
+| wave 1: e2e's seal, sent by their own key (encrypted) + FHE resolve | [0x26023f20…](https://sepolia.etherscan.io/tx/0x26023f208edc37e862544c1b7e6bba7ebcfec2708fad0f99a8d385555933e993) |
+| wave 1: reveal (KMS proof) | [0x600f864a…](https://sepolia.etherscan.io/tx/0x600f864a617e60e05e50097210799009f1687bac26f06b8f83929bf5ba5f9280) |
+| wave 2: AI seal (encrypted) + FHE resolve | [0x48663ccb…](https://sepolia.etherscan.io/tx/0x48663ccb112081d2a2c82aaa881e400c6c6fed57320559a4ece5018eec54f5ef) |
+| wave 2: e2e's seal, sent by their own key (encrypted) | [0x1774ee66…](https://sepolia.etherscan.io/tx/0x1774ee66c9dd4cba596dac68b9f8308ca818060f3cf751cf1ea436211dfbc3c1) |
+| wave 2: reveal (KMS proof) | [0xca33128f…](https://sepolia.etherscan.io/tx/0xca33128fad767dd3daaeeefe496f3f7f6cd54e681771ebe945f14b957cbb32b8) |
+| wave 3: AI seal (encrypted) + FHE resolve | [0xc59d4498…](https://sepolia.etherscan.io/tx/0xc59d44986ab2514a23051d81de88115027195e32a4b0f97e5fd625ca808933e4) |
+| wave 3: e2e's seal, sent by their own key (encrypted) | [0x1205645a…](https://sepolia.etherscan.io/tx/0x1205645ad0e7b02d00f2be50e42c450dab88b324f791e213ad2e93eda71863c3) |
+| wave 3: reveal (KMS proof) | [0x2df8e74f…](https://sepolia.etherscan.io/tx/0x2df8e74f036aef765ef816c5573c38d551f0c15d2d4eba32f98e7bc11e053cd8) |
+| wave 4: AI seal (encrypted) + FHE resolve | [0x6269282d…](https://sepolia.etherscan.io/tx/0x6269282d0838ed4b69803b22f98a6eaf4580fd6b40e889edc7d909f5b7280f1d) |
+| wave 4: e2e's seal, sent by their own key (encrypted) | [0x18c14521…](https://sepolia.etherscan.io/tx/0x18c145219947ed6dde5c32e9005c7623db021c40e65a1de6aba5e5fb3e7c86c0) |
+| wave 4: reveal (KMS proof) | [0x1741d346…](https://sepolia.etherscan.io/tx/0x1741d346d713b37f8c6da0a4b50c380a5c9ee59a14ab3371210bae2cf1d4cb38) |
+| crowns level: sudden death | [0xc3ff7848…](https://sepolia.etherscan.io/tx/0xc3ff78488f8a4876208fa95fb43806839a39ab90e3b9a40d9bc6b5bbc52943f1) |
+| wave 5: AI seal (encrypted) | [0x2c1eb407…](https://sepolia.etherscan.io/tx/0x2c1eb4074c47190f118c8a6c2c4c28bbdd3eaece89e209819b0e7891bc760d13) |
+| wave 5: e2e's seal, sent by their own key (encrypted) + FHE resolve | [0xaba5d522…](https://sepolia.etherscan.io/tx/0xaba5d5222a3769c0355b8ae74176865a93569a46abe7ce31f3ad3af04ddda855) |
+| wave 5: reveal (KMS proof) | [0x5f2cd17c…](https://sepolia.etherscan.io/tx/0x5f2cd17cb80ad88fa4ed1a5ff86fbc38f0912ee9832c21ad358c11115b2ba5e2) |
+| settle (+ FHE-random Gems to the winner) | [0xd06a1e65…](https://sepolia.etherscan.io/tx/0xd06a1e65fb6a75bab47c403a0261ab8573a441dd2c79bca5df78230d29277431) |
+| AI chest (FHE random, KMS proof) | [0x3a316d1b…](https://sepolia.etherscan.io/tx/0x3a316d1bba7f0edb3231a6b28353cfb6780e45c4338f775711c149d995172c3d) |
+
+The first v4 run (match 1) played all four waves the same way but stopped at `extendSuddenDeath`: a load-balanced RPC
+node simulated it against the state before the last reveal (`BadPhase`). The relay now retries a write whose
+simulation sees that stale state; the rerun above went through.
+
+### Restart mid-match (hosted relay, match 6, played on an iPhone 17 Pro simulator)
+
+The relay container was rebuilt and restarted during wave 1 of match 6. On start it reloaded the saved match, read the
+on-chain phase (`resumed at on-chain phase 2, 0 waves revealed`) and carried on: the player's seal resolved the wave,
+the reveal was published, and the match settled normally (16 transactions, Mempire AI 1–0). The page showed a
+"Can't reach the Mempire relay" banner for the ~20 s the relay was down, then cleared on its own.
 
 ## Sepolia v3: fog of war, scripted end-to-end (`pnpm --filter @mempire/relay e2e`)
 
@@ -86,7 +140,7 @@ could not decrypt A's Gems balance (`NOT_ENTITLED`).
 All saved matches (v1 match 2, v2 matches 1 and 2) replay through `@mempire/sim` from their revealed waves to the exact
 `finalHash` the contract settled.
 
-## Sepolia: played in the browser
+## Sepolia: played in the browser (v2 and v3 contracts)
 
 ### Match 3: a real player in Chrome against the Emperor AI
 

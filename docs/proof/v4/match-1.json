@@ -1,0 +1,260 @@
+{
+  "id": "1",
+  "mode": "ai",
+  "phase": "error",
+  "seed": 659382861,
+  "seats": [
+    {
+      "address": "0x9b1649C0a583A548fFd51bF1B048008Ef0750ab9",
+      "name": "e2e",
+      "bot": false
+    },
+    {
+      "address": "0xf0694613F60F75FA4A186e969B0DE2153D0FbC1d",
+      "name": "Mempire AI",
+      "bot": true
+    }
+  ],
+  "decked": [
+    true,
+    true
+  ],
+  "wave": 3,
+  "waves": [
+    {
+      "cards": [
+        12,
+        255,
+        8,
+        255
+      ],
+      "spots": [
+        18,
+        16,
+        10,
+        0
+      ]
+    },
+    {
+      "cards": [
+        1,
+        11,
+        7,
+        23
+      ],
+      "spots": [
+        10,
+        9,
+        1,
+        1
+      ]
+    },
+    {
+      "cards": [
+        18,
+        2,
+        4,
+        27
+      ],
+      "spots": [
+        10,
+        9,
+        17,
+        17
+      ]
+    },
+    {
+      "cards": [
+        12,
+        0,
+        8,
+        14
+      ],
+      "spots": [
+        2,
+        1,
+        10,
+        9
+      ]
+    }
+  ],
+  "sealed": [
+    true,
+    true
+  ],
+  "suddenDeath": false,
+  "taunts": [
+    {
+      "wave": 0,
+      "text": "Bold of you to start with zero crowns, I'm already feeling generous."
+    },
+    {
+      "wave": 1,
+      "text": "Round 2 and you're already lookin' like you got the whole playbook, huh? Let's see if that NVDA play was luck or legit."
+    },
+    {
+      "wave": 2,
+      "text": "Bold of you to walk into my ambush twice, bestie. Wave 3 is where the bags get bagged."
+    },
+    {
+      "wave": 3,
+      "text": "Your WIF swarm and SOL support both walked right into my ambush, so bring something better this wave."
+    }
+  ],
+  "emotes": [],
+  "txs": [
+    {
+      "label": "createMatch",
+      "hash": "0x1d0c805728b7dd952378037e3a1912b27a3a6e833d65d378d1ce8bf79b6ed51b",
+      "gas": 680094,
+      "at": 1797347969230
+    },
+    {
+      "label": "AI deck (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0x4423914b4aa7576e54624307099500ff542f27307aedb5b2caf1444cbe8e9630",
+      "gas": 6308924,
+      "at": 1797347990985
+    },
+    {
+      "label": "e2e's deck, sent by their own key (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0x9d925239736dca7e64b1426041f5db9c7aaf22afdc6b0f2daf81db9c3234e3a5",
+      "gas": 6237327,
+      "at": 1797348004674
+    },
+    {
+      "label": "wave 1: AI seal (encrypted)",
+      "hash": "0x8576f01e9c79d07edf99f6ef1351328b6286bf0ede55510c3ad22f1b1b406d10",
+      "gas": 1220077,
+      "at": 1797348028277
+    },
+    {
+      "label": "wave 1: e2e's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0x6f84e1f58be2a62add3d4ab404b54e3f2aa165987c6653e33dde6dacc2dbd812",
+      "gas": 10486253,
+      "at": 1797348029026
+    },
+    {
+      "label": "wave 1: reveal (KMS proof)",
+      "hash": "0x4f0ad59852637953518c9efcecb96b1217c8d142150e520046a933deccfd74d3",
+      "gas": 671532,
+      "at": 1797348038106
+    },
+    {
+      "label": "wave 2: AI seal (encrypted) + FHE resolve",
+      "hash": "0x5c68c834d74f251739b1c338aa82ffd775b9bffd7f5566991cc7e7feef553401",
+      "gas": 9409165,
+      "at": 1797348064850
+    },
+    {
+      "label": "wave 2: e2e's seal, sent by their own key (encrypted)",
+      "hash": "0x126de3a4e7aa03be14c55ae8e6e27b12dd3ea0962d7954d37c82b7d2c9dbf52d",
+      "gas": 926449,
+      "at": 1797348065307
+    },
+    {
+      "label": "wave 2: reveal (KMS proof)",
+      "hash": "0x7300425390f3471e9596c012631156fa5c4c399aed03b26aaaa6301acafbd93c",
+      "gas": 671556,
+      "at": 1797348100486
+    },
+    {
+      "label": "wave 3: AI seal (encrypted)",
+      "hash": "0x9422c1456eb2d146f2234803921c54822128e460cc3c6834c85f1d47fdff940c",
+      "gas": 926305,
+      "at": 1797348123674
+    },
+    {
+      "label": "wave 3: e2e's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0xbe2ce0d8641b7cdb71d76890e62284230971f220d3f831f12928c0992ac5508d",
+      "gas": 9409133,
+      "at": 1797348124479
+    },
+    {
+      "label": "wave 3: reveal (KMS proof)",
+      "hash": "0x7974e00eb283332fee54a52fe79fd8913371256e38f3949d43324e04591ff8e5",
+      "gas": 671544,
+      "at": 1797348146249
+    },
+    {
+      "label": "wave 4: AI seal (encrypted) + FHE resolve",
+      "hash": "0xb7abdb6583c480038007c3a89d6dccafc7e023745e31117d231789051b376c1b",
+      "gas": 9409085,
+      "at": 1797348171356
+    },
+    {
+      "label": "wave 4: e2e's seal, sent by their own key (encrypted)",
+      "hash": "0xbb4287af989b3221496a3a8f10ffd1a7ab5dc478e8027421f3709211570e429c",
+      "gas": 926449,
+      "at": 1797348172129
+    },
+    {
+      "label": "wave 4: reveal (KMS proof)",
+      "hash": "0x8da4ce340d4e6afe1c9e720af2dcfd85e05635a9b525e771536572f6d34203e8",
+      "gas": 657194,
+      "at": 1797348195751
+    }
+  ],
+  "createdAt": 1797347932087,
+  "matchId": "1",
+  "error": "The contract function \"extendSuddenDeath\" reverted with the following signature:\n0x301c306b",
+  "contract": "0xADc451Ce428b279fFb4258D1576ff49cc67cb941",
+  "chainId": 11155111,
+  "aiDeck": [
+    8,
+    14,
+    7,
+    23,
+    6,
+    25,
+    27,
+    4
+  ],
+  "aiDecisions": [
+    {
+      "wave": 0,
+      "hand": [
+        8,
+        27,
+        23,
+        14
+      ],
+      "next": 7,
+      "plan": "lead left; ambush centre lane (as the human sees it)"
+    },
+    {
+      "wave": 1,
+      "hand": [
+        7,
+        27,
+        23,
+        14
+      ],
+      "next": 4,
+      "plan": "defend left, back up left; ambush right lane (as the human sees it)"
+    },
+    {
+      "wave": 2,
+      "hand": [
+        4,
+        27,
+        25,
+        14
+      ],
+      "next": 6,
+      "plan": "back up left, support left; ambush right lane (as the human sees it)"
+    },
+    {
+      "wave": 3,
+      "hand": [
+        6,
+        8,
+        25,
+        14
+      ],
+      "next": 7,
+      "plan": "lead left, support left; ambush centre lane (as the human sees it)"
+    }
+  ],
+  "coach": [],
+  "savedAt": "2026-12-15T15:23:16.026Z"
+}

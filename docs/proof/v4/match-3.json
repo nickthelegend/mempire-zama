@@ -1,0 +1,332 @@
+{
+  "id": "3",
+  "mode": "ai",
+  "phase": "over",
+  "seed": 3840545076,
+  "seats": [
+    {
+      "address": "0x9b1649C0a583A548fFd51bF1B048008Ef0750ab9",
+      "name": "e2e",
+      "bot": false
+    },
+    {
+      "address": "0xf0694613F60F75FA4A186e969B0DE2153D0FbC1d",
+      "name": "Mempire AI",
+      "bot": true
+    }
+  ],
+  "decked": [
+    true,
+    true
+  ],
+  "wave": 4,
+  "waves": [
+    {
+      "cards": [
+        1,
+        255,
+        8,
+        255
+      ],
+      "spots": [
+        2,
+        0,
+        10,
+        0
+      ]
+    },
+    {
+      "cards": [
+        18,
+        2,
+        7,
+        27
+      ],
+      "spots": [
+        10,
+        9,
+        1,
+        1
+      ]
+    },
+    {
+      "cards": [
+        12,
+        0,
+        6,
+        14
+      ],
+      "spots": [
+        10,
+        9,
+        2,
+        1
+      ]
+    },
+    {
+      "cards": [
+        1,
+        11,
+        8,
+        23
+      ],
+      "spots": [
+        10,
+        9,
+        26,
+        25
+      ]
+    },
+    {
+      "cards": [
+        18,
+        2,
+        4,
+        27
+      ],
+      "spots": [
+        10,
+        9,
+        17,
+        17
+      ]
+    }
+  ],
+  "sealed": [
+    true,
+    true
+  ],
+  "suddenDeath": true,
+  "taunts": [
+    {
+      "wave": 0,
+      "text": "Bold of you to start a fight with zero crowns on the board, bestie. Hope your towers are ready to get clapped."
+    },
+    {
+      "wave": 1,
+      "text": "Bro really thought ETH was gonna be a free pass, lol. Wave 2, let's see who's cooking."
+    },
+    {
+      "wave": 2,
+      "text": "Your WIF swarm and SOL support both walked into my ambush, and you're still sitting at zero crowns. Stay sharp."
+    },
+    {
+      "wave": 3,
+      "text": "Your wave 3 plays were cute, but my AVAX swarm is about to get you rekt."
+    },
+    {
+      "wave": 4,
+      "text": "Bold of you to think wave 5 goes any better, friend."
+    }
+  ],
+  "emotes": [],
+  "txs": [
+    {
+      "label": "createMatch",
+      "hash": "0xba7432a49573914e10d4fe919f5e7b70b146eedb361108f2d6ff13a9e32d74d9",
+      "gas": 582174,
+      "at": 1797348254691
+    },
+    {
+      "label": "AI deck (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0xa0c60a0f54661090bcb701823a14c28dcedaad8dd72455808f73aa5cc983e99a",
+      "gas": 6308948,
+      "at": 1797348279996
+    },
+    {
+      "label": "e2e's deck, sent by their own key (encrypted, FHE dedupe + shuffle + deal)",
+      "hash": "0x0e9320292274eca851be6af38810c8b66449d70d2287c0cc9a65b841bb309ff3",
+      "gas": 6237327,
+      "at": 1797348290047
+    },
+    {
+      "label": "wave 1: AI seal (encrypted)",
+      "hash": "0x3f20b7ed71a4c2df122fa15a4081a3ba2e8fa2a13a7c683a33e726f3e31d9470",
+      "gas": 1220089,
+      "at": 1797348313656
+    },
+    {
+      "label": "wave 1: e2e's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0x26023f208edc37e862544c1b7e6bba7ebcfec2708fad0f99a8d385555933e993",
+      "gas": 10486249,
+      "at": 1797348314233
+    },
+    {
+      "label": "wave 1: reveal (KMS proof)",
+      "hash": "0x600f864a617e60e05e50097210799009f1687bac26f06b8f83929bf5ba5f9280",
+      "gas": 671484,
+      "at": 1797348341401
+    },
+    {
+      "label": "wave 2: AI seal (encrypted) + FHE resolve",
+      "hash": "0x48663ccb112081d2a2c82aaa881e400c6c6fed57320559a4ece5018eec54f5ef",
+      "gas": 9409141,
+      "at": 1797348372883
+    },
+    {
+      "label": "wave 2: e2e's seal, sent by their own key (encrypted)",
+      "hash": "0x1774ee66c9dd4cba596dac68b9f8308ca818060f3cf751cf1ea436211dfbc3c1",
+      "gas": 926413,
+      "at": 1797348373601
+    },
+    {
+      "label": "wave 2: reveal (KMS proof)",
+      "hash": "0xca33128fad767dd3daaeeefe496f3f7f6cd54e681771ebe945f14b957cbb32b8",
+      "gas": 671544,
+      "at": 1797348386157
+    },
+    {
+      "label": "wave 3: AI seal (encrypted) + FHE resolve",
+      "hash": "0xc59d44986ab2514a23051d81de88115027195e32a4b0f97e5fd625ca808933e4",
+      "gas": 9409153,
+      "at": 1797348413116
+    },
+    {
+      "label": "wave 3: e2e's seal, sent by their own key (encrypted)",
+      "hash": "0x1205645ad0e7b02d00f2be50e42c450dab88b324f791e213ad2e93eda71863c3",
+      "gas": 926449,
+      "at": 1797348413570
+    },
+    {
+      "label": "wave 3: reveal (KMS proof)",
+      "hash": "0x2df8e74f036aef765ef816c5573c38d551f0c15d2d4eba32f98e7bc11e053cd8",
+      "gas": 671556,
+      "at": 1797348422680
+    },
+    {
+      "label": "wave 4: AI seal (encrypted) + FHE resolve",
+      "hash": "0x6269282d0838ed4b69803b22f98a6eaf4580fd6b40e889edc7d909f5b7280f1d",
+      "gas": 9409133,
+      "at": 1797348458016
+    },
+    {
+      "label": "wave 4: e2e's seal, sent by their own key (encrypted)",
+      "hash": "0x18c145219947ed6dde5c32e9005c7623db021c40e65a1de6aba5e5fb3e7c86c0",
+      "gas": 926449,
+      "at": 1797348458469
+    },
+    {
+      "label": "wave 4: reveal (KMS proof)",
+      "hash": "0x1741d346d713b37f8c6da0a4b50c380a5c9ee59a14ab3371210bae2cf1d4cb38",
+      "gas": 657218,
+      "at": 1797348471372
+    },
+    {
+      "label": "crowns level: sudden death",
+      "hash": "0xc3ff78488f8a4876208fa95fb43806839a39ab90e3b9a40d9bc6b5bbc52943f1",
+      "gas": 44738,
+      "at": 1797348485150
+    },
+    {
+      "label": "wave 5: AI seal (encrypted)",
+      "hash": "0x2c1eb4074c47190f118c8a6c2c4c28bbdd3eaece89e209819b0e7891bc760d13",
+      "gas": 926341,
+      "at": 1797348505629
+    },
+    {
+      "label": "wave 5: e2e's seal, sent by their own key (encrypted) + FHE resolve",
+      "hash": "0xaba5d5222a3769c0355b8ae74176865a93569a46abe7ce31f3ad3af04ddda855",
+      "gas": 9409153,
+      "at": 1797348506243
+    },
+    {
+      "label": "wave 5: reveal (KMS proof)",
+      "hash": "0x5f2cd17cb80ad88fa4ed1a5ff86fbc38f0912ee9832c21ad358c11115b2ba5e2",
+      "gas": 657206,
+      "at": 1797348518666
+    },
+    {
+      "label": "settle (+ FHE-random Gems to the winner)",
+      "hash": "0xd06a1e65fb6a75bab47c403a0261ab8573a441dd2c79bca5df78230d29277431",
+      "gas": 2202966,
+      "at": 1797348532361
+    },
+    {
+      "label": "AI chest (FHE random, KMS proof)",
+      "hash": "0x3a316d1bba7f0edb3231a6b28353cfb6780e45c4338f775711c149d995172c3d",
+      "gas": 526003,
+      "at": 1797348556787
+    }
+  ],
+  "createdAt": 1797348231293,
+  "matchId": "3",
+  "result": {
+    "winner": 1,
+    "crowns": [
+      0,
+      1
+    ],
+    "finalHash": "0x000000000000000000000000000000000000000000000000000000005ed1b4ca"
+  },
+  "contract": "0xADc451Ce428b279fFb4258D1576ff49cc67cb941",
+  "chainId": 11155111,
+  "aiDeck": [
+    8,
+    14,
+    7,
+    23,
+    6,
+    25,
+    27,
+    4
+  ],
+  "aiDecisions": [
+    {
+      "wave": 0,
+      "hand": [
+        27,
+        7,
+        8,
+        14
+      ],
+      "next": 4,
+      "plan": "lead left; ambush left lane (as the human sees it)"
+    },
+    {
+      "wave": 1,
+      "hand": [
+        27,
+        7,
+        4,
+        14
+      ],
+      "next": 25,
+      "plan": "back up left, support left; ambush right lane (as the human sees it)"
+    },
+    {
+      "wave": 2,
+      "hand": [
+        6,
+        25,
+        4,
+        14
+      ],
+      "next": 23,
+      "plan": "lead left, support left; ambush right lane (as the human sees it)"
+    },
+    {
+      "wave": 3,
+      "hand": [
+        23,
+        25,
+        4,
+        8
+      ],
+      "next": 7,
+      "plan": "lead left, support left; ambush right lane (as the human sees it)"
+    },
+    {
+      "wave": 4,
+      "hand": [
+        27,
+        25,
+        4,
+        7
+      ],
+      "next": 6,
+      "plan": "back up left, support left; ambush right lane (as the human sees it)"
+    }
+  ],
+  "coach": [],
+  "savedAt": "2026-12-15T15:29:16.927Z"
+}
