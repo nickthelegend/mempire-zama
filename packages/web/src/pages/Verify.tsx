@@ -194,7 +194,7 @@ export function Verify({ id }: { id: string }) {
                   return (
                     <div key={i} className={`wplay ${i < 2 ? "s0" : "s1"}`}>
                       {none ? <div className="wnone">pass</div> : <Card id={c} cost={false} />}
-                      <small>{seatName(i < 2 ? 0 : 1)}{none ? "" : ` · ${name(c, w.spots[i])}`}</small>
+                      <small>{seatName(i < 2 ? 0 : 1)}{none ? "" : ` · ${name(c, w.spots[i])}`}{!none && w.spots[i] & 8 ? " · ambushed" : ""}{!none && w.spots[i] & 16 ? " · ⚡surge" : ""}</small>
                     </div>
                   );
                 })}

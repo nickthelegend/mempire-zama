@@ -78,7 +78,7 @@ export const api = {
   myMatches: (address: Hex) => call<{ rows: MyMatch[] }>(`/api/matches?address=${address}`),
   deck: (id: string, body: { address: Hex; handles: Hex[]; proof: Hex; deadline: string; sig: Hex }) =>
     call<Match>(`/api/matches/${id}/deck`, { method: "POST", body: JSON.stringify(body) }),
-  seal: (id: string, body: { address: Hex; wave: number; playA: Hex; playB: Hex; proof: Hex; deadline: string; sig: Hex }) =>
+  seal: (id: string, body: { address: Hex; wave: number; playA: Hex; playB: Hex; trap: Hex; proof: Hex; deadline: string; sig: Hex }) =>
     call<Match>(`/api/matches/${id}/seal`, { method: "POST", body: JSON.stringify(body) }),
   stats: (addr: Hex) => call<Stats>(`/api/stats/${addr}`),
 };

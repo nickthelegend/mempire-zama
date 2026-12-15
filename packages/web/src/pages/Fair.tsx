@@ -9,6 +9,8 @@ const ROWS: [string, string, string][] = [
   ["Your hand + next card", "4 + 1 encrypted bytes, ACL'd to your key", "you, through the Zama KMS (user decryption)"],
   ["Your drops each wave", "sealed together: slot + spot in one encrypted byte", "nobody until both sides have sealed"],
   ["Which card a drop plays", "chosen by FHE.select over your hand slots", "everyone, after the wave: only card + spot, with a KMS proof"],
+  ["Your ambush lane", "sealed with your drops (euint8), compared with the enemy's encrypted drops under FHE (FHE.eq on lanes, FHE.and with \"is a unit\")", "you only. The world learns one bit per enemy drop, \"walked into an ambush\"; a trap that misses is never revealed"],
+  ["Surge", "FHE.randEuint8(16) < 3 per seat per wave (18.75%), folded into the revealed spot byte", "everyone, with the wave's KMS proof: +35% HP and spell damage for that wave"],
   ["The chest card", "FHE.randEuint8(32) and a rarity roll", "everyone, once rolled: a KMS proof the contract checks"],
   ["Your Gems balance", "ERC-7984 confidential token (euint64); win rewards are 50 + FHE-random 0..31", "you, through the Zama KMS; the board shows wins, never balances"],
   ["A skin purchase", "enough = balance ≥ price on ciphertexts; pays select(enough, price, 0); never reverts", "you: a failed buy looks the same as a good one to everyone else"],

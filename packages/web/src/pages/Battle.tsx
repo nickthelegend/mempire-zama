@@ -19,8 +19,8 @@ import { buzz, music, sfx } from "../lib/sfx.ts";
 import { MuteButton } from "../App.tsx";
 import { BattleScene, type SpotRing } from "../three/BattleScene.tsx";
 import {
-  FP, NONE, Replayer, SPELL_SPOT_NAMES, SPOTS, TOTAL_WAVES, UNIT_SPOT_NAMES, WAVE_TICKS,
-  crownsOf, playTick, replay, resultTick, spotToXY,
+  AMBUSHED_BIT, FP, LANE_NAMES, NONE, NO_TRAP, Replayer, SPELL_SPOT_NAMES, SPOTS, SURGED_BIT, TOTAL_WAVES, UNIT_SPOT_NAMES,
+  WAVE_TICKS, crownsOf, laneOfSpot, playTick, replay, resultTick, spotToXY,
 } from "../sim/index.ts";
 
 /** Revealed waves play back at 2x: a 20 s wave of the engine takes 10 s on screen. */
@@ -33,6 +33,16 @@ type Info = { contract: Hex; relayer: Hex; ai: Hex; coach?: Hex };
 
 const spotName = (card: number, spot: number) => (ROSTER[card]?.archetype === SPELL ? SPELL_SPOT_NAMES : UNIT_SPOT_NAMES)[spot % SPOTS];
 const costOf = (card: number) => ARCHETYPE_COST[ROSTER[card].archetype];
+/** Your ambush per wave lives only in this browser (and, encrypted, on-chain under your key). */
+const trapKey = (id: string) => `mempire.traps.${id}`;
+const loadTraps = (id: string): Record<number, number> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(trapKey(id)) ?? "{}");
+  } catch {
+    return {};
+  }
+};
+const LANE_LABEL = ["Left", "Right", "Centre"];
 
 function usePoll(id: string, address: Hex) {
   const [match, setMatch] = useState<Match | null>(null);
@@ -200,10 +210,13 @@ export function Battle({ id }: { id: string }) {
   const [sel, setSel] = useState<number | null>(null);
   const [sealing, setSealing] = useState<{ ms?: number; err?: string; busy: boolean } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [trap, setTrap] = useState<number>(NO_TRAP);
+  const [traps, setTraps] = useState<Record<number, number>>(() => loadTraps(id));
   useEffect(() => {
     setPicks([]);
     setSel(null);
     setSealing(null);
+    setTrap(NO_TRAP);
   }, [match?.wave]);
   useEffect(() => {
     if (!toast) return;
@@ -255,10 +268,14 @@ export function Battle({ id }: { id: string }) {
     try {
       const a = picks[0] ? playByte(picks[0].slot, picks[0].spot) : playByte(null, 0);
       const b = picks[1] ? playByte(picks[1].slot, picks[1].spot) : playByte(null, 0);
-      const enc = await encryptU8s(me, info.contract, info.relayer, [a, b]);
+      // Two drops and an ambush lane, encrypted together in the browser: one input proof, three ciphertexts.
+      const enc = await encryptU8s(me, info.contract, info.relayer, [a, b, trap]);
       const d = mkDeadline();
-      const sig = await signSeal(me, info.contract, BigInt(match.matchId ?? match.id), match.wave, mySeat, enc.handles[0], enc.handles[1], d);
-      const m = await api.seal(match.id, { address: me.address, wave: match.wave, playA: enc.handles[0], playB: enc.handles[1], proof: enc.proof, deadline: d.toString(), sig });
+      const sig = await signSeal(me, info.contract, BigInt(match.matchId ?? match.id), match.wave, mySeat, enc.handles[0], enc.handles[1], enc.handles[2], d);
+      const m = await api.seal(match.id, { address: me.address, wave: match.wave, playA: enc.handles[0], playB: enc.handles[1], trap: enc.handles[2], proof: enc.proof, deadline: d.toString(), sig });
+      const nextTraps = { ...traps, [match.wave]: trap };
+      setTraps(nextTraps);
+      sessionStorage.setItem(trapKey(id), JSON.stringify(nextTraps));
       setMatch(m);
       setSealing({ busy: false, ms: enc.ms });
       if (tut) endTut();
@@ -284,8 +301,17 @@ export function Battle({ id }: { id: string }) {
       const p = spotToXY(mySeat, ROSTER[hand.cards[pk.slot]].archetype, pk.spot);
       out.push({ x: p.x / FP, z: p.y / FP, color: "#f7c948", strong: true });
     }
+    // Your ambush: the enemy's drop spots in that lane glow red (only on your screen).
+    const t = match?.sealed[mySeat] ? traps[match.wave] ?? NO_TRAP : trap;
+    if (t < 3 && match?.phase === "sealing") {
+      for (let s = 0; s < SPOTS; s++) {
+        if (laneOfSpot(s) !== t) continue;
+        const p = spotToXY((1 - mySeat) as 0 | 1, 0, s);
+        out.push({ x: p.x / FP, z: p.y / FP, color: "#ff3b5c" });
+      }
+    }
     return out;
-  }, [hand, sel, picks, mySeat]);
+  }, [hand, sel, picks, mySeat, trap, traps, match?.wave, match?.phase, match?.sealed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── the reveal card strip when a new wave lands ──────────────────────────────────────────────────────────────────
   const [strip, setStrip] = useState<number | null>(null);
@@ -515,7 +541,7 @@ export function Battle({ id }: { id: string }) {
         {sel !== null && hand && !tut ? (
           <div className="hint">Tap the field to drop <b>${ROSTER[hand.cards[sel]].ticker}</b>{ROSTER[hand.cards[sel]].archetype === SPELL ? " on an enemy spot" : " on your side"}</div>
         ) : null}
-        {strip !== null && match.waves[strip] ? <RevealStrip wave={match.waves[strip]} index={strip} mySeat={mySeat} foe={foe?.name ?? "Them"} /> : null}
+        {strip !== null && match.waves[strip] ? <RevealStrip wave={match.waves[strip]} index={strip} mySeat={mySeat} foe={foe?.name ?? "Them"} myTrap={traps[strip]} /> : null}
         {match.phase === "revealing" && !view.playing ? <div className="decrypting"><i className="spin" /> Zama KMS is decrypting only the played cards…</div> : null}
         {toast ? <div className="btoast" role="status">{toast}</div> : null}
         {bubbles.map((b) => (
@@ -586,13 +612,26 @@ export function Battle({ id }: { id: string }) {
                 <Card id={hand && hand.wave === match.wave ? hand.next : null} cost={false} />
               </div>
             </div>
+            {!mySealed ? (
+              <div className="ambush" role="radiogroup" aria-label="Ambush an enemy lane">
+                <span className="ambush-l"><i aria-hidden="true">🪤</i> AMBUSH <small>secret</small></span>
+                {[0, 2, 1].map((l) => (
+                  <button key={l} role="radio" aria-checked={trap === l} className={trap === l ? "on" : ""} disabled={!canPick}
+                    onClick={() => {
+                      setTrap(trap === l ? NO_TRAP : l);
+                      sfx("click", 0.4);
+                      buzz(8);
+                    }}>{LANE_LABEL[l]}</button>
+                ))}
+              </div>
+            ) : null}
             <div className="sealrow">
               {mySealed ? (
-                <div className="sealed-msg"><img src="/ui/stamp.webp" alt="" /> Sealed{sealing?.ms ? ` · encrypted in ${sealing.ms} ms` : ""}. {match.sealed[1 - mySeat] ? "Revealing…" : `Waiting for ${foe?.name ?? "them"}…`}</div>
+                <div className="sealed-msg"><img src="/ui/stamp.webp" alt="" /> Sealed{sealing?.ms ? ` · encrypted in ${sealing.ms} ms` : ""}{(traps[match.wave] ?? NO_TRAP) < 3 ? ` · ambush ${LANE_NAMES[traps[match.wave]]}` : ""}. {match.sealed[1 - mySeat] ? "Revealing…" : `Waiting for ${foe?.name ?? "them"}…`}</div>
               ) : (
                 <Btn
                   label={picks.length ? `SEAL ${picks.length} DROP${picks.length > 1 ? "S" : ""}` : "SEAL A PASS"}
-                  sub={hand && hand.wave === match.wave ? `wave ${waveNo} · hidden from them` : handErr ? "couldn't decrypt your hand" : "opening your hand…"}
+                  sub={hand && hand.wave === match.wave ? `wave ${waveNo} · ${trap < 3 ? `ambush ${LANE_NAMES[trap]} · ` : ""}hidden from them` : handErr ? "couldn't decrypt your hand" : "opening your hand…"}
                   busy={sealing?.busy}
                   disabled={!canPick}
                   onClick={seal}
@@ -646,24 +685,44 @@ export function Battle({ id }: { id: string }) {
   );
 }
 
-function RevealStrip({ wave, index, mySeat, foe }: { wave: { cards: number[]; spots: number[] }; index: number; mySeat: 0 | 1; foe: string }) {
+function RevealStrip({ wave, index, mySeat, foe, myTrap }: { wave: { cards: number[]; spots: number[] }; index: number; mySeat: 0 | 1; foe: string; myTrap?: number }) {
   const side = (s: 0 | 1) => [0, 1].map((j) => ({ card: wave.cards[s * 2 + j], spot: wave.spots[s * 2 + j] })).filter((p) => p.card !== NONE && p.card < 32);
   const mine = side(mySeat);
   const theirs = side((1 - mySeat) as 0 | 1);
+  const surged = (s: 0 | 1) => (wave.spots[s * 2] & SURGED_BIT) !== 0;
+  const caught = theirs.filter((p) => p.spot & AMBUSHED_BIT);
+  const hitMe = mine.filter((p) => p.spot & AMBUSHED_BIT);
+  const fig = (p: { card: number; spot: number }, i: number, delay: number) => (
+    <figure key={i} style={{ animationDelay: `${delay + i * 0.12}s` }} className={p.spot & AMBUSHED_BIT ? "ambushed" : ""}>
+      <Card id={p.card} />
+      {p.spot & AMBUSHED_BIT ? <span className="fx fx-amb">AMBUSHED</span> : null}
+      {p.spot & SURGED_BIT ? <span className="fx fx-surge">⚡ SURGE</span> : null}
+      <figcaption>{spotName(p.card, p.spot)}</figcaption>
+    </figure>
+  );
+  const line = caught.length
+    ? `Your ${LANE_NAMES[myTrap ?? 0]} ambush caught ${caught.map((p) => ROSTER[p.card].ticker).join(" + ")}: −45% HP`
+    : hitMe.length
+      ? `Ambushed! ${hitMe.map((p) => ROSTER[p.card].ticker).join(" + ")} walked into their trap: −45% HP`
+      : myTrap !== undefined && myTrap < 3
+        ? `Your ${LANE_NAMES[myTrap]} ambush caught nobody, and stays encrypted`
+        : null;
   return (
     <div className="strip" role="status">
       <b className="display">WAVE {index + 1} REVEALED</b>
       <div className="strip-row">
         <div>
-          <span className="who blue">You</span>
-          <div className="mini">{mine.length ? mine.map((p, i) => <figure key={i} style={{ animationDelay: `${i * 0.12}s` }}><Card id={p.card} /><figcaption>{spotName(p.card, p.spot)}</figcaption></figure>) : <em>pass</em>}</div>
+          <span className="who blue">You{surged(mySeat) ? " ⚡" : ""}</span>
+          <div className="mini">{mine.length ? mine.map((p, i) => fig(p, i, 0)) : <em>pass</em>}</div>
         </div>
         <img src="/ui/item-vs.webp" alt="vs" className="vs" />
         <div>
-          <span className="who red">{foe}</span>
-          <div className="mini">{theirs.length ? theirs.map((p, i) => <figure key={i} style={{ animationDelay: `${0.3 + i * 0.12}s` }}><Card id={p.card} /><figcaption>{spotName(p.card, p.spot)}</figcaption></figure>) : <em>pass</em>}</div>
+          <span className="who red">{foe}{surged((1 - mySeat) as 0 | 1) ? " ⚡" : ""}</span>
+          <div className="mini">{theirs.length ? theirs.map((p, i) => fig(p, i, 0.3)) : <em>pass</em>}</div>
         </div>
       </div>
+      {line ? <p className={`strip-fx ${caught.length ? "good" : hitMe.length ? "bad" : ""}`}>{line}</p> : null}
+      {surged(mySeat) || surged((1 - mySeat) as 0 | 1) ? <p className="strip-fx surge">⚡ FHE-random surge: +35% HP and spell damage this wave</p> : null}
     </div>
   );
 }
