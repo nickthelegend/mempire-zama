@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FHE, ebool, euint8, euint64, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, ebool, euint8, euint16, euint64, externalEuint8} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
@@ -25,6 +25,11 @@ import {MempireGems} from "./MempireGems.sol";
 ///         it with the enemy's encrypted plays under FHE: only "this unit walked into an ambush" is ever published, so a
 ///         trap that misses is never revealed. Each wave also rolls an FHE-random SURGE per seat (18.75%), published with
 ///         the wave's KMS proof. Both ride in the revealed spot byte: spot | ambushed << 3 | surge << 4.
+///         v4 (inputs bound to the seat): a seat sends its own deck and seals from its own key, so every encrypted input
+///         proof is bound to (this contract, that seat) and FHE.fromExternal accepts it only from that seat. The relayer
+///         can't carry, replay or re-use a player's ciphertexts in another match, and can't censor a seal: the player
+///         can always send it. The relayer only tops up the seat's gas. An opted-in coach is granted a seat's hand only
+///         after the OTHER seat has sealed that wave, so a coach can never inform the opponent's plays.
 contract MempireArena is ZamaEthereumConfig, EIP712 {
     // ------------------------------------------------------------------ constants
 
@@ -49,10 +54,6 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         Over
     }
 
-    bytes32 internal constant DECK_TYPEHASH =
-        keccak256("Deck(uint256 matchId,uint8 seat,bytes32 cardsHash,uint64 deadline)");
-    bytes32 internal constant SEAL_TYPEHASH =
-        keccak256("Seal(uint256 matchId,uint8 wave,uint8 seat,bytes32 playA,bytes32 playB,bytes32 trap,uint64 deadline)");
     bytes32 internal constant COACH_TYPEHASH =
         keccak256("Coach(uint256 matchId,uint8 seat,address coach,bool on,uint64 deadline)");
     bytes32 internal constant DAILY_TYPEHASH = keccak256("Daily(address player,uint32 day,uint64 deadline)");
@@ -166,6 +167,7 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     error BadDay();
     error BadSkin();
     error Used();
+    error NotSeat();
 
     function _onlyRelayer() internal view {
         if (msg.sender != relayer) revert NotRelayer();
@@ -196,22 +198,15 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         emit MatchCreated(id, seat0, seat1, m.seed);
     }
 
-    /// @notice Submit a seat's encrypted 8-card deck, signed by the seat (EIP-712 `Deck`). The input proof is bound to
-    ///         the caller (the relayer), the signature binds the handles to the seat. The deck is shuffled and dealt here.
-    function submitDeck(
-        uint256 id,
-        uint8 seat,
-        externalEuint8[8] calldata cards,
-        bytes calldata proof,
-        uint64 deadline,
-        bytes calldata sig
-    ) external {
+    /// @notice A seat submits its own encrypted 8-card deck. The input proof is bound to (this contract, the seat), so
+    ///         only the seat's own transaction can use it. The deck is checked, shuffled and dealt here, all under FHE.
+    function submitDeck(uint256 id, uint8 seat, externalEuint8[8] calldata cards, bytes calldata proof) external {
         Match storage m = _matches[id];
         if (m.phase != Phase.Deck) revert BadPhase();
         if (seat > 1) revert BadSeat();
+        if (msg.sender != m.seats[seat]) revert NotSeat();
         if (m.dealt[seat]) revert AlreadyDealt();
         bytes32 cardsHash = keccak256(abi.encodePacked(cards));
-        _checkSig(m.seats[seat], keccak256(abi.encode(DECK_TYPEHASH, id, seat, cardsHash, deadline)), deadline, sig);
 
         euint8[8] memory d;
         euint8 zero = FHE.asEuint8(0);
@@ -233,7 +228,6 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
             FHE.allow(d[k], owner);
         }
         FHE.allow(h.queue[0], owner);
-        _grantCoach(id, seat, h.hand, h.queue[0]);
         m.dealt[seat] = true;
         emit DeckSubmitted(id, seat, cardsHash);
         emit Dealt(id, seat);
@@ -265,11 +259,11 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     }
 
     /// @dev Uniform Fisher-Yates under FHE: for i = 7..1 draw an encrypted j in [0, i] and swap d[i] with d[j] using
-    ///      encrypted selects. j is exact for i+1 in {2, 4, 8} and a 256-wide draw mod (i+1) otherwise (bias < 1/85).
+    ///      encrypted selects. j is exact for i+1 in {2, 4, 8} and a 65536-wide draw mod (i+1) otherwise (bias < 1/9000).
     function _shuffle(euint8[8] memory d) internal {
         for (uint8 i = DECK_SIZE - 1; i > 0; i--) {
             uint8 n = i + 1;
-            euint8 j = (n & (n - 1)) == 0 ? FHE.randEuint8(n) : FHE.rem(FHE.randEuint8(), n);
+            euint8 j = (n & (n - 1)) == 0 ? FHE.randEuint8(n) : FHE.asEuint8(FHE.rem(FHE.randEuint16(), uint16(n)));
             euint8 top = d[i];
             euint8 newTop = top;
             for (uint8 k = 0; k < i; k++) {
@@ -283,7 +277,7 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
 
     // ------------------------------------------------------------------ waves
 
-    /// @notice Seal a seat's two plays and its ambush for the current wave, signed by the seat (EIP-712 `Seal`). A play
+    /// @notice A seat seals its own two plays and its ambush for the current wave (proof bound to the seat). A play
     ///         byte is `slot | spot << 3`: slot 0-3 plays that hand slot, 4-7 plays nothing; spot 0-7 is where it lands.
     ///         The trap is an enemy lane (0 left, 1 right, 2 centre, 3+ none). When both seats have sealed, the wave is
     ///         resolved in this transaction.
@@ -292,19 +286,17 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         uint8 wave,
         uint8 seat,
         externalEuint8[3] calldata plays, // [playA, playB, trap]
-        bytes calldata proof,
-        uint64 deadline,
-        bytes calldata sig
+        bytes calldata proof
     ) external {
         Match storage m = _matches[id];
         if (m.phase != Phase.Sealing) revert BadPhase();
         if (wave != m.wave) revert BadWave();
         if (seat > 1) revert BadSeat();
+        if (msg.sender != m.seats[seat]) revert NotSeat();
         if (m.sealedBy[seat]) revert AlreadySealed();
         bytes32 a = externalEuint8.unwrap(plays[0]);
         bytes32 b = externalEuint8.unwrap(plays[1]);
         bytes32 t = externalEuint8.unwrap(plays[2]);
-        _checkSig(m.seats[seat], keccak256(abi.encode(SEAL_TYPEHASH, id, wave, seat, a, b, t, deadline)), deadline, sig);
         Hidden storage h = _hidden[id][seat];
         h.playA = FHE.fromExternal(plays[0], proof);
         h.playB = FHE.fromExternal(plays[1], proof);
@@ -315,7 +307,13 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         FHE.allow(h.trap, m.seats[seat]);
         m.sealedBy[seat] = true;
         emit Sealed(id, wave, seat, a, b, t);
-        if (m.sealedBy[0] && m.sealedBy[1]) _resolve(m, id, false);
+        if (m.sealedBy[0] && m.sealedBy[1]) {
+            _resolve(m, id, false);
+        } else {
+            // This seat's plays are locked: only now may the other seat's coach read the other seat's hand.
+            Hidden storage o = _hidden[id][1 - seat];
+            _grantCoach(id, 1 - seat, o.hand, o.queue[0]);
+        }
     }
 
     /// @notice After WAVE_WINDOW, anyone may close the wave; a seat that didn't seal plays nothing.
@@ -354,7 +352,6 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
                 FHE.allow(hand[k], owner);
             }
             FHE.allow(queue[0], owner);
-            _grantCoachMem(id, s, hand, queue[0]);
             p[s * 4] = cardA;
             p[s * 4 + 1] = spotA;
             p[s * 4 + 2] = cardB;
@@ -475,7 +472,7 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
     function settle(uint256 id, uint8 winner, uint8 crowns0, uint8 crowns1, bytes32 finalHash) external {
         _onlyRelayer();
         Match storage m = _matches[id];
-        if (m.phase != Phase.Settling && m.phase != Phase.Sealing) revert BadPhase();
+        if (m.phase != Phase.Settling && !(m.phase == Phase.Sealing && m.wave > 0)) revert BadPhase();
         if (winner > 2 || crowns0 > 3 || crowns1 > 3) revert BadResult();
         m.winner = winner;
         m.crowns0 = crowns0;
@@ -540,9 +537,10 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         emit GemsSet(gems_);
     }
 
-    /// @notice A seat opts a coach into its hand's ACL (EIP-712 `Coach`, signed by the seat). While on, the hand and next
-    ///         card handles, now and after every refill, are also granted to the coach. Turning it off stops future
-    ///         grants (handles already granted stay readable: an ACL grant can't be revoked). The opponent never gets one.
+    /// @notice A seat opts a coach into its hand's ACL (EIP-712 `Coach`, signed by the seat). While on, each wave's hand
+    ///         and next card are granted to the coach, but only once the OTHER seat has sealed that wave, so whoever runs
+    ///         the coach can't use it to shape the opponent's plays. Turning it off stops future grants (handles already
+    ///         granted stay readable: an ACL grant can't be revoked). The opponent itself can never be the coach.
     function setCoach(uint256 id, uint8 seat, address coach, bool on, uint64 deadline, bytes calldata sig) external {
         Match storage m = _matches[id];
         if (m.phase == Phase.None || m.phase == Phase.Over) revert BadPhase();
@@ -552,7 +550,7 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         _use(digest);
         _coach[id][seat] = on ? coach : address(0);
         emit CoachSet(id, seat, coach, on);
-        if (on && m.dealt[seat]) {
+        if (on && m.phase == Phase.Sealing && m.sealedBy[1 - seat] && !m.sealedBy[seat]) {
             Hidden storage h = _hidden[id][seat];
             _grantCoach(id, seat, h.hand, h.queue[0]);
         }
@@ -565,12 +563,6 @@ contract MempireArena is ZamaEthereumConfig, EIP712 {
         FHE.allow(next, c);
     }
 
-    function _grantCoachMem(uint256 id, uint8 seat, euint8[4] memory hand, euint8 next) internal {
-        address c = _coach[id][seat];
-        if (c == address(0)) return;
-        for (uint8 k = 0; k < HAND_SIZE; k++) FHE.allow(hand[k], c);
-        FHE.allow(next, c);
-    }
 
     /// @notice Daily streak claim, relayed with the player's EIP-712 `Daily` signature. Once per UTC day; claiming on the
     ///         day after the last claim extends the streak, otherwise it restarts at 1. Mints 10 + 5 per extra streak day.

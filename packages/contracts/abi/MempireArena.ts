@@ -114,6 +114,11 @@ export const mempireAbi = [
     "type": "error"
   },
   {
+    "inputs": [],
+    "name": "NotSeat",
+    "type": "error"
+  },
+  {
     "inputs": [
       {
         "internalType": "bytes32",
@@ -1383,16 +1388,6 @@ export const mempireAbi = [
         "internalType": "bytes",
         "name": "proof",
         "type": "bytes"
-      },
-      {
-        "internalType": "uint64",
-        "name": "deadline",
-        "type": "uint64"
-      },
-      {
-        "internalType": "bytes",
-        "name": "sig",
-        "type": "bytes"
       }
     ],
     "name": "seal",
@@ -1585,16 +1580,6 @@ export const mempireAbi = [
       {
         "internalType": "bytes",
         "name": "proof",
-        "type": "bytes"
-      },
-      {
-        "internalType": "uint64",
-        "name": "deadline",
-        "type": "uint64"
-      },
-      {
-        "internalType": "bytes",
-        "name": "sig",
         "type": "bytes"
       }
     ],

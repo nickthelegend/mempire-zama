@@ -52,18 +52,6 @@ describe("MempireArena", function () {
   });
 
   const domain = () => ({ name: "Mempire", version: "1", chainId: 31337, verifyingContract: address });
-  const DeckT = { Deck: [{ name: "matchId", type: "uint256" }, { name: "seat", type: "uint8" }, { name: "cardsHash", type: "bytes32" }, { name: "deadline", type: "uint64" }] };
-  const SealT = {
-    Seal: [
-      { name: "matchId", type: "uint256" },
-      { name: "wave", type: "uint8" },
-      { name: "seat", type: "uint8" },
-      { name: "playA", type: "bytes32" },
-      { name: "playB", type: "bytes32" },
-      { name: "trap", type: "bytes32" },
-      { name: "deadline", type: "uint64" },
-    ],
-  };
   const deadline = async () => BigInt((await ethers.provider.getBlock("latest"))!.timestamp + 600);
 
   async function create() {
@@ -72,30 +60,30 @@ describe("MempireArena", function () {
     return await z.matchCount();
   }
 
-  /** The browser encrypts its deck bound to the relayer; the seat signs the handles; the relayer submits. */
-  async function submitDeck(id: bigint, seat: number, cards: number[], signer = seat === 0 ? human : ai) {
-    const input = fhevm.createEncryptedInput(address, relayer.address);
+  const seatSigner = (seat: number) => (seat === 0 ? human : ai);
+
+  /** The seat encrypts its deck bound to (arena, its own address) and sends it itself. */
+  async function deckArgs(id: bigint, seat: number, cards: number[], owner = seatSigner(seat)) {
+    const input = fhevm.createEncryptedInput(address, owner.address);
     for (const c of cards) input.add8(c);
     const enc = await input.encrypt();
-    const handles = enc.handles.map((h) => ethers.hexlify(h));
-    const cardsHash = ethers.keccak256(ethers.concat(handles));
-    const dl = await deadline();
-    const sig = await signer.signTypedData(domain(), DeckT, { matchId: id, seat, cardsHash, deadline: dl });
-    const rc = (await (await z.connect(relayer).submitDeck(id, seat, handles, enc.inputProof, dl, sig)).wait())!;
+    return [id, seat, enc.handles.map((h) => ethers.hexlify(h)), enc.inputProof] as const;
+  }
+
+  async function submitDeck(id: bigint, seat: number, cards: number[], sender = seatSigner(seat)) {
+    const rc = (await (await z.connect(sender).submitDeck(...(await deckArgs(id, seat, cards, sender)))).wait())!;
     note("submitDeck (+ FHE shuffle, deal)", rc.gasUsed);
     return rc;
   }
 
-  async function sealArgs(id: bigint, wave: number, seat: number, a: number, b: number, signer = seat === 0 ? human : ai, trap = NO_TRAP) {
-    const enc = await fhevm.createEncryptedInput(address, relayer.address).add8(a).add8(b).add8(trap).encrypt();
+  async function sealArgs(id: bigint, wave: number, seat: number, a: number, b: number, owner = seatSigner(seat), trap = NO_TRAP) {
+    const enc = await fhevm.createEncryptedInput(address, owner.address).add8(a).add8(b).add8(trap).encrypt();
     const [pa, pb, pt] = enc.handles.map((h) => ethers.hexlify(h));
-    const dl = await deadline();
-    const sig = await signer.signTypedData(domain(), SealT, { matchId: id, wave, seat, playA: pa, playB: pb, trap: pt, deadline: dl });
-    return [id, wave, seat, [pa, pb, pt], enc.inputProof, dl, sig] as const;
+    return [id, wave, seat, [pa, pb, pt], enc.inputProof] as const;
   }
 
   async function seal(id: bigint, wave: number, seat: number, a: number, b: number, trap = NO_TRAP) {
-    const rc = (await (await z.connect(relayer).seal(...(await sealArgs(id, wave, seat, a, b, seat === 0 ? human : ai, trap)))).wait())!;
+    const rc = (await (await z.connect(seatSigner(seat)).seal(...(await sealArgs(id, wave, seat, a, b, seatSigner(seat), trap)))).wait())!;
     return rc;
   }
 
@@ -105,6 +93,13 @@ describe("MempireArena", function () {
     const rc = (await (await z.publishWave(id, wave, r.abiEncodedClearValues, r.decryptionProof)).wait())!;
     note("publishWave (KMS proof)", rc.gasUsed);
     return z.waveOf(id, wave);
+  }
+
+  /** One wave where nobody plays: an early settle (a king fell) needs at least one revealed wave. */
+  async function oneWave(id: bigint) {
+    await seal(id, 0, 0, play(4, 0), play(4, 0));
+    await seal(id, 0, 1, play(4, 0), play(4, 0));
+    await publishWave(id, 0);
   }
 
   /** Plaintext view of a seat's hand and queue (debugger oracle). */
@@ -298,27 +293,38 @@ describe("MempireArena", function () {
     expect(Number(spots[0]) & AMBUSHED).to.equal(0);
   });
 
-  it("rejects seal replays, wrong waves, forged and swapped signatures", async function () {
+  it("only the seat itself can seal: replays, wrong waves, other senders and borrowed proofs are rejected", async function () {
     const id = await ready();
     const args = await sealArgs(id, 0, 0, play(0, 0), play(4, 0));
-    await (await z.connect(relayer).seal(...args)).wait();
-    await expect(z.connect(relayer).seal(...args)).to.be.revertedWithCustomError(z, "AlreadySealed");
-    await expect(z.connect(relayer).seal(...(await sealArgs(id, 1, 1, 0, 0)))).to.be.revertedWithCustomError(z, "BadWave");
-    // An outsider signs for the AI seat.
-    await expect(z.connect(relayer).seal(...(await sealArgs(id, 0, 1, 0, 0, outsider)))).to.be.revertedWithCustomError(z, "BadSig");
-    // The relayer swaps in its own ciphertexts under the AI's signature.
-    const good = await sealArgs(id, 0, 1, play(0, 0), play(1, 0));
-    const swap = await sealArgs(id, 0, 1, play(2, 0), play(3, 0));
-    await expect(z.connect(relayer).seal(good[0], good[1], good[2], swap[3], swap[4], good[5], good[6])).to.be.revertedWithCustomError(z, "BadSig");
-    // ...or swaps only the ambush.
-    const swapTrap = await sealArgs(id, 0, 1, play(0, 0), play(1, 0), ai, 0);
-    await expect(z.connect(relayer).seal(good[0], good[1], good[2], [good[3][0], good[3][1], swapTrap[3][2]], swapTrap[4], good[5], good[6])).to.be.revertedWithCustomError(z, "BadSig");
-    // An expired signature.
-    const old = await sealArgs(id, 0, 1, 0, 0);
-    await ethers.provider.send("evm_increaseTime", [601]);
-    await expect(z.connect(relayer).seal(...old)).to.be.revertedWithCustomError(z, "Expired");
+    // The relayer (or anyone) can't send a seat's seal for it.
+    await expect(z.connect(relayer).seal(...args)).to.be.revertedWithCustomError(z, "NotSeat");
+    await expect(z.connect(ai).seal(...args)).to.be.revertedWithCustomError(z, "NotSeat");
+    await (await z.connect(human).seal(...args)).wait();
+    await expect(z.connect(human).seal(...args)).to.be.revertedWithCustomError(z, "AlreadySealed");
+    await expect(z.connect(ai).seal(...(await sealArgs(id, 1, 1, 0, 0)))).to.be.revertedWithCustomError(z, "BadWave");
+    // The AI seat tries to seal with ciphertexts whose proof is bound to the human: FHE.fromExternal refuses them.
+    const theirs = await sealArgs(id, 0, 0, play(1, 0), play(2, 0));
+    await expect(z.connect(ai).seal(id, 0, 1, theirs[3], theirs[4])).to.be.reverted;
+    // ...or with a proof made for the relayer.
+    const relays = await sealArgs(id, 0, 1, play(1, 0), play(2, 0), relayer);
+    await expect(z.connect(ai).seal(...relays)).to.be.reverted;
     // A deck can't be submitted twice or after dealing.
     await expect(submitDeck(id, 0, STARTER_DECK)).to.be.revertedWithCustomError(z, "BadPhase");
+  });
+
+  it("a player's encrypted deck can't be re-used by anyone else, in this match or a sham one", async function () {
+    const id = await create();
+    const humanDeck = await deckArgs(id, 0, STARTER_DECK);
+    // The relayer can't submit it for the seat.
+    await expect(z.connect(relayer).submitDeck(...humanDeck)).to.be.revertedWithCustomError(z, "NotSeat");
+    // The relayer opens a sham match where the AI key it controls is seat 0, and tries to deal itself the human's deck
+    // (that would grant the AI key the human's cards). The input proof is bound to the human, so it is refused.
+    await (await z.connect(relayer).createMatch(ai.address, outsider.address)).wait();
+    const sham = await z.matchCount();
+    await expect(z.connect(ai).submitDeck(sham, 0, humanDeck[2], humanDeck[3])).to.be.reverted;
+    // The real seat's own transaction works.
+    await (await z.connect(human).submitDeck(...humanDeck)).wait();
+    expect((await z.getMatch(id)).dealt[0]).to.equal(true);
   });
 
   it("closeWave: only after the window; a seat that didn't seal plays nothing", async function () {
@@ -393,6 +399,9 @@ describe("MempireArena", function () {
 
   it("a draw settles with no chest; an early king kill can settle mid-match", async function () {
     const id = await ready();
+    // Not before a single wave has been revealed: the relayer can't end a match at wave 0.
+    await expect(z.connect(relayer).settle(id, 2, 0, 0, ethers.ZeroHash)).to.be.revertedWithCustomError(z, "BadPhase");
+    await oneWave(id);
     await (await z.connect(relayer).settle(id, 2, 0, 0, ethers.ZeroHash)).wait();
     expect((await z.getMatch(id)).phase).to.equal(Phase.Over);
     expect((await z.statsOf(human.address)).map(Number)).to.deep.equal([1, 0]);
@@ -410,6 +419,7 @@ describe("MempireArena", function () {
       if (i === 0) await expect(z.connect(relayer).settle(id, 0, 0, 0, ethers.ZeroHash)).to.be.revertedWithCustomError(z, "BadPhase");
       await submitDeck(id, 1, AI_DECKS[i % 3]);
       await submitDeck(id, 0, STARTER_DECK);
+      await oneWave(id);
       await (await z.connect(relayer).settle(id, 0, 3, 0, ethers.ZeroHash)).wait();
       const [card, roll] = await z.chestHandles(id);
       const r = await fhevm.publicDecrypt([card, roll]);
@@ -487,6 +497,10 @@ describe("MempireArena", function () {
     await expect(set(true, outsider)).to.be.revertedWithCustomError(z, "BadSig");
     note("setCoach", (await (await set(true)).wait())!.gasUsed);
     expect(await z.coachOf(id, 0)).to.equal(coach.address);
+    // Opted in, but the opponent hasn't locked its plays yet: the coach can't read the hand (so it can't help the
+    // opponent either).
+    await expect(fhevm.userDecryptEuint(FhevmType.euint8, hand0[0], address, coach)).to.be.rejected;
+    await seal(id, 0, 1, play(4, 0), play(4, 0));
     const s0 = await state(id, 0);
     for (let k = 0; k < 4; k++) expect(Number(await fhevm.userDecryptEuint(FhevmType.euint8, hand0[k], address, coach))).to.equal(s0.hand[k]);
     expect(Number(await fhevm.userDecryptEuint(FhevmType.euint8, next0, address, coach))).to.equal(s0.queue[0]);
@@ -497,11 +511,12 @@ describe("MempireArena", function () {
       const sig = await human.signTypedData(domain(), CoachT, { matchId: id, seat: 0, coach: ai.address, on: true, deadline: dl });
       await expect(z.connect(relayer).setCoach(id, 0, ai.address, true, dl, sig)).to.be.revertedWithCustomError(z, "BadSeats");
     }
-    // After a refill the new card is granted too.
+    // After a refill the new card is granted too, again only once the opponent has sealed the new wave.
     await seal(id, 0, 0, play(2, 1), play(4, 0));
-    await seal(id, 0, 1, play(4, 0), play(4, 0));
     await publishWave(id, 0);
     const [hand1, next1] = await z.handOf(id, 0);
+    await expect(fhevm.userDecryptEuint(FhevmType.euint8, hand1[2], address, coach)).to.be.rejected;
+    await seal(id, 1, 1, play(4, 0), play(4, 0));
     expect(Number(await fhevm.userDecryptEuint(FhevmType.euint8, hand1[2], address, coach))).to.equal(s0.queue[0]);
     expect(Number(await fhevm.userDecryptEuint(FhevmType.euint8, next1, address, coach))).to.equal(s0.queue[1]);
     // The coach never sees the AI seat's hand.
@@ -509,8 +524,8 @@ describe("MempireArena", function () {
     // Opt out: the next refill is not granted.
     await (await set(false)).wait();
     await seal(id, 1, 0, play(0, 1), play(4, 0));
-    await seal(id, 1, 1, play(4, 0), play(4, 0));
     await publishWave(id, 1);
+    await seal(id, 2, 1, play(4, 0), play(4, 0));
     const [hand2, next2] = await z.handOf(id, 0);
     await expect(fhevm.userDecryptEuint(FhevmType.euint8, hand2[0], address, coach)).to.be.rejected;
     await expect(fhevm.userDecryptEuint(FhevmType.euint8, next2, address, coach)).to.be.rejected;
@@ -527,6 +542,7 @@ describe("MempireArena", function () {
     for (let i = 0; i < 4; i++) {
       const id = await ready();
       const before = await balanceOf(human);
+      await oneWave(id);
       await (await z.connect(relayer).settle(id, 0, 1, 0, ethers.ZeroHash)).wait();
       const r = Number(await fhevm.userDecryptEuint(FhevmType.euint64, await z.rewardOf(id), gemsAddress, human));
       expect(r).to.be.within(50, 81);
@@ -576,6 +592,7 @@ describe("MempireArena", function () {
     expect(await balanceOf(human)).to.equal(10);
     // Win a match: +50..81.
     const id = await ready();
+    await oneWave(id);
     await (await z.connect(relayer).settle(id, 0, 1, 0, ethers.ZeroHash)).wait();
     const bal = await balanceOf(human);
     expect(bal).to.be.at.least(60);
