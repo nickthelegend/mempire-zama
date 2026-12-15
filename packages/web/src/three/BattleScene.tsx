@@ -469,8 +469,8 @@ export type SpotRing = { x: number; z: number; color: string; strong?: boolean }
 /** Sealed Waves drop spots: glowing rings on the field, pulsing when picked. */
 function SpotRings({ spots }: { spots: SpotRing[] }) {
   const root = useRef<THREE.Group>(null);
-  const ring = useMemo(() => new THREE.RingGeometry(0.62, 0.9, 40), []);
-  const disc = useMemo(() => new THREE.CircleGeometry(0.62, 40), []);
+  const ring = useMemo(() => new THREE.RingGeometry(1.05, 1.5, 48), []);
+  const disc = useMemo(() => new THREE.CircleGeometry(1.05, 48), []);
   useFrame(({ clock }) => {
     const g = root.current;
     if (!g) return;
@@ -486,10 +486,10 @@ function SpotRings({ spots }: { spots: SpotRing[] }) {
       {spots.map((p, i) => (
         <group key={i} position={[p.x, 0.08, p.z]} rotation={[-Math.PI / 2, 0, 0]}>
           <mesh geometry={ring} renderOrder={5}>
-            <meshBasicMaterial color={p.color} transparent opacity={p.strong ? 1 : 0.75} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial color={p.color} transparent opacity={p.strong ? 1 : 0.95} depthWrite={false} toneMapped={false} />
           </mesh>
           <mesh geometry={disc} renderOrder={4}>
-            <meshBasicMaterial color={p.color} transparent opacity={p.strong ? 0.45 : 0.16} depthWrite={false} toneMapped={false} />
+            <meshBasicMaterial color={p.color} transparent opacity={p.strong ? 0.5 : 0.3} depthWrite={false} toneMapped={false} />
           </mesh>
         </group>
       ))}

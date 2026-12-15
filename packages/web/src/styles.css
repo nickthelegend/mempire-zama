@@ -514,3 +514,77 @@ details.why p { margin: 0; line-height: 1.5; }
    the screen edges and keep content out from under the clock and the notch. */
 @media (max-width: 899px) { .phone { position: fixed; top: 0; bottom: 0; left: 0; right: 0; margin: 0 auto; height: auto; } }
 .phone { padding-top: env(safe-area-inset-top); }
+
+/* ── Battle, arena-first layout (Dec 15): the 3D arena fills the screen like Clash Royale;
+      the top bar and the card dock float over it, and the camera frames the board between them.
+      --free-top / --free-bot are measured in Battle.tsx. ─────────────────────────────────────── */
+.battlephone { padding-top: 0; }
+.battle { display: block; height: 100%; flex: 1; min-height: 0; --free-top: 70px; --free-bot: 240px; }
+.battle .field { position: absolute; inset: 0; }
+.battle .bhud { position: absolute; top: 0; left: 0; right: 0; gap: 6px; padding: calc(6px + env(safe-area-inset-top)) 8px 10px; background: linear-gradient(180deg, rgba(8,6,32,0.95) 0%, rgba(8,6,32,0.75) 72%, rgba(8,6,32,0)); }
+.battle .bhud .round { width: 38px; height: 38px; flex: none; }
+.battle .bhud .mute { flex: none; }
+.foechip { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 0 1 30%; }
+.foechip img { width: 30px; height: 30px; object-fit: contain; flex: none; }
+.foechip div { min-width: 0; }
+.foechip b { display: block; font: 400 13px var(--display); color: #ff9db0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foechip .seal { display: block; font-size: 10px; color: var(--dim); white-space: nowrap; }
+.foechip .seal.on { color: var(--gold-hi); }
+.battle .wavepill { padding: 3px 6px; border-radius: 12px; }
+.battle .wavepill b { font-size: 15px; }
+.battle .wavepill span { font-size: 9px; }
+.battle .crownpill { flex: none; font-size: 16px; padding: 3px 7px; gap: 3px; }
+.battle .crownpill img { width: 20px; height: 20px; }
+.battle .playbar { top: calc(var(--free-top) + 2px); }
+.battle .bubble { top: calc(var(--free-top) + 8px); left: 10px; right: auto; max-width: 70%; font-size: 11.5px; z-index: 5; pointer-events: none; animation: pop 0.4s var(--spring) both, fadeAway 0.5s ease 5s forwards; }
+@keyframes fadeAway { to { opacity: 0; visibility: hidden; } }
+.battle .strip { top: calc(var(--free-top) + 6px); padding: 8px; }
+.battle .strip > b { font-size: 15px; }
+.battle .strip .mini { min-height: 0; }
+.battle .strip figure { width: 42px; }
+.battle .strip .vs { width: 34px; }
+.battle .strip-row { grid-template-columns: 1fr 34px 1fr; margin-top: 4px; }
+.battle .strip-fx { font-size: 11px; margin-top: 4px; }
+.battle .decrypting { top: calc(var(--free-top) + (100% - var(--free-top) - var(--free-bot)) * 0.45); font-size: 12px; padding: 8px 12px; }
+.battle .hint { bottom: calc(var(--free-bot) + 12px); font-size: 13px; padding: 8px 14px; }
+.battle .btoast { bottom: calc(var(--free-bot) + 62px); }
+.battle .coachmark { top: calc(var(--free-top) + 6px); padding: 8px 10px; font-size: 12.5px; grid-template-columns: 34px 1fr auto; }
+.battle .coachmark img { width: 34px; height: 34px; }
+.battle .coachmark.low { top: auto; bottom: calc(var(--free-bot) + 12px); }
+.battle .emobubble.theirs { top: calc(var(--free-top) + 12px); }
+.battle .emobubble.mine { bottom: calc(var(--free-bot) + 64px); left: 62px; }
+.battle .coachcard { position: absolute; left: 62px; right: 62px; bottom: calc(var(--free-bot) + 10px); z-index: 5; background: rgba(8,34,40,0.94); grid-template-columns: 32px 1fr auto; padding: 6px 8px; }
+.battle .coachcard img { width: 32px; height: 32px; }
+.sidebtns { position: absolute; bottom: calc(var(--free-bot) + 10px); z-index: 5; display: flex; flex-direction: column; gap: 8px; }
+.sidebtns.left { left: 10px; }
+.sidebtns.right { right: 10px; }
+.fab { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; background: rgba(9,22,48,0.88); border: 2px solid rgba(157,178,255,0.35); box-shadow: 0 4px 10px rgba(0,0,0,0.4); transition: transform 0.15s var(--spring); }
+.fab:active { transform: scale(0.9); }
+.fab img { width: 30px; height: 30px; object-fit: contain; }
+.fab.on { border-color: var(--teal); background: rgba(8,50,44,0.9); }
+.fab small { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 10px; display: grid; place-items: center; background: var(--gold); color: var(--ink); font: 800 10px var(--ui); }
+.emopop { position: absolute; left: 52px; bottom: 0; display: flex; gap: 6px; padding: 6px; border-radius: 16px; background: rgba(9,22,48,0.94); border: 1.5px solid rgba(157,178,255,0.3); animation: pop 0.25s var(--spring) both; }
+.emopop button { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; }
+.emopop img { width: 34px; height: 34px; object-fit: contain; }
+.battle .tray { position: absolute; left: 0; right: 0; bottom: 0; gap: 6px; padding: 8px 8px calc(6px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; background: linear-gradient(180deg, #17204a, #0b1230 60%); border-top: 2px solid rgba(247,215,116,0.5); box-shadow: 0 -8px 24px rgba(0,0,0,0.45); }
+.battle .handrow { grid-template-columns: 46px repeat(4, minmax(0, 1fr)); gap: 6px; }
+.battle .next { align-self: end; }
+.battle .next span { display: block; font-size: 9px; margin-bottom: 2px; }
+.battle .next .card { transform: none; border-radius: 10px; }
+.battle .next .card .foot { font-size: 8px; padding: 4px 1px 1px; }
+.battle .handcard .card .foot { font-size: 12px; }
+.battle .handcard.lift { transform: translateY(-14px) scale(1.06); z-index: 2; }
+.battle .elixir .drop { width: 28px; height: 28px; font-size: 15px; }
+.actrow { display: grid; grid-template-columns: minmax(0, 1fr) 118px; gap: 8px; align-items: stretch; }
+.battle .ambush { margin: 0; grid-template-columns: 30px repeat(3, minmax(0, 1fr)); gap: 4px; }
+.ambush-ic { width: 30px; height: 30px; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.4)); }
+.battle .ambush button { min-height: 44px; font-size: 12px; padding: 0 2px; }
+.sealbox .btn > span { min-height: 44px; padding: 4px 8px; }
+.sealbox .btn .lbl { font-size: 18px; }
+.sealbox .btn .sub { font-size: 9.5px; }
+.battle .sealed-msg { min-height: 49px; font-size: 13px; padding: 4px 6px; gap: 4px; }
+.battle .sealed-msg img { width: 30px; height: 30px; }
+.battle .trayover { min-height: 48px; }
+.peekbox { display: grid; gap: 4px; margin-top: 6px; padding: 10px; border-radius: 14px; background: rgba(155,108,255,0.08); border: 1.5px solid rgba(155,108,255,0.3); }
+.peekbox p { margin: 0; }
+.peekbox .linkbtn { justify-self: start; margin: 0; }
