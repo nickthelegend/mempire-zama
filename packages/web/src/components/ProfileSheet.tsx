@@ -17,6 +17,11 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
     try {
       await navigator.clipboard.writeText(exportKey());
       setCopied("Backup key copied. Keep it somewhere private.");
+      try {
+        localStorage.setItem("mempire.backedUp.v1", "1");
+      } catch {
+        /* ignore */
+      }
       setConfirmCopy(false);
     } catch {
       setErr("The clipboard is blocked in this browser, so the key wasn't copied.");

@@ -674,3 +674,4 @@ details.why p { margin: 0; line-height: 1.5; }
 .trayerr { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 6px 10px; }
 .trayerr .row { display: flex; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .review .rvrow.wait i { animation: none; } }
+.result .backup { display: flex; gap: 10px; align-items: center; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(60, 207, 122, 0.1); border: 1px solid rgba(60, 207, 122, 0.35); font-size: 13px; line-height: 1.35; text-align: left; }

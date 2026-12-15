@@ -32,7 +32,7 @@ export function Board() {
             {rows.map((r, i) => (
               <li key={r.address} className={r.address.toLowerCase() === me ? "me" : ""}>
                 <span className={`rank r${i + 1}`}>{i + 1}</span>
-                <span className="bn">{r.address.toLowerCase() === me ? "You" : r.name && !r.name.startsWith("0x") ? r.name : "Emperor"}<a className="mono dim" href={addrUrl(r.address)} target="_blank" rel="noreferrer">{short(r.address)}</a></span>
+                <span className="bn">{r.address.toLowerCase() === me ? "You" : r.name && !r.name.startsWith("0x") ? r.name : `Player ${r.address.slice(-4)}`}<a className="mono dim" href={addrUrl(r.address)} target="_blank" rel="noreferrer">{short(r.address)}</a></span>
                 <span className="bw"><b>{r.wins}</b> {plural(r.wins, "win")} <small className="dim">· {r.games} played</small></span>
               </li>
             ))}

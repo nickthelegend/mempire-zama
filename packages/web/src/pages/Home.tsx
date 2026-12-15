@@ -33,7 +33,7 @@ export function Home() {
   async function battle(mode: "ai" | "friend" = "ai") {
     setErr(null);
     if (!primerSeen()) openPrimer(); // first battle: the how-to sheet reads over the match while it's created
-    const n = name.trim().slice(0, 18) || "Emperor";
+    const n = name.trim().slice(0, 18) || `Emperor ${me.address.slice(-4)}`;
     saveProfile({ name: n });
     setBusyMode(mode);
     setBusy(true);
@@ -82,6 +82,8 @@ export function Home() {
         {infoErr ? <p className="err" role="alert">Relay offline: {infoErr}</p> : null}
         {last && playedMatches().find((m) => m.id === last && !m.result) ? (
           <button className="linkbtn" onClick={() => go(`/m/${last}`)}>Back to battle #{last} →</button>
+        ) : last && playedMatches().find((m) => m.id === last) ? (
+          <button className="linkbtn" onClick={() => go(`/verify/${last}`)}>Watch the replay of battle #{last} →</button>
         ) : null}
       </Panel>
 

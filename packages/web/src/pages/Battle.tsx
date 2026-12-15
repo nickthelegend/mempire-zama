@@ -19,7 +19,9 @@ import { deadline as mkDeadline, playByte, signCoach } from "../lib/sign.ts";
 import { dealtOnChain, sendMove } from "../lib/tx.ts";
 import { buzz, music, preloadSfx, sfx, tone } from "../lib/sfx.ts";
 import { vfx } from "../three/vfx.ts";
+import { createPortal } from "react-dom";
 import { MuteButton } from "../App.tsx";
+import { ProfileSheet } from "../components/ProfileSheet.tsx";
 import { BattleScene, setViewInsets, type SpotRing } from "../three/BattleScene.tsx";
 import {
   AMBUSHED_BIT, FP, LANE_NAMES, NONE, seenFrom, NO_TRAP, Replayer, SPELL_SPOT_NAMES, SPOTS, SURGED_BIT, TOTAL_WAVES, UNIT_SPOT_NAMES,
@@ -466,10 +468,29 @@ export function Battle({ id }: { id: string }) {
   }
   // the opt-in AI coach: your signature grants the coach key ACL access to your hand, nobody else
   const [coachBusy, setCoachBusy] = useState(false);
+  const [coachArmed, setCoachArmed] = useState(false);
+  // The secret trap, explained once: the first time a hand is ready to play.
+  useEffect(() => {
+    if (!hand || match?.phase !== "sealing" || seat < 0) return;
+    try {
+      if (localStorage.getItem("mempire.trapTip.v1")) return;
+      localStorage.setItem("mempire.trapTip.v1", "1");
+    } catch {
+      return;
+    }
+    setToast("Secret trap: guess their lane. Units they drop there start weakened, and they never see where you set it.");
+  }, [hand, match?.phase, seat]); // eslint-disable-line react-hooks/exhaustive-deps
   async function toggleCoach() {
     if (!match || !info) return;
     const coach = match.coachAddress ?? info.coach;
     if (!coach) return setToast("Setup required: the relay has no coach key yet.");
+    // Informed consent first: say who reads the hand before the signature grants it.
+    if (!match.coachOn && !coachArmed) {
+      setCoachArmed(true);
+      setTimeout(() => setCoachArmed(false), 8000);
+      return setToast("The coach gets your hand each wave once your opponent has sealed, and sends it to Claude Haiku (Anthropic) to word a tip. Only you see the tip. Tap again to turn it on.");
+    }
+    setCoachArmed(false);
     setCoachBusy(true);
     try {
       const on = !match.coachOn;
@@ -498,7 +519,7 @@ export function Battle({ id }: { id: string }) {
     if (!match) return;
     setJoining(true);
     try {
-      const n = joinName.trim().slice(0, 18) || "Emperor";
+      const n = joinName.trim().slice(0, 18) || `Emperor ${me.address.slice(-4)}`;
       saveProfile({ name: n });
       setMatch(await api.join(match.id, me.address, n));
     } catch (e) {
@@ -593,7 +614,7 @@ export function Battle({ id }: { id: string }) {
             <p className="dim">Send this link to a friend.</p>
             <div className="sharebox"><span className="mono">{link}</span></div>
             <div className="row" style={{ width: "100%" }}>
-              <Btn label="COPY LINK" tone="blue" onClick={() => { void navigator.clipboard?.writeText(link); setToast("Link copied"); }} />
+              <Btn label="COPY LINK" tone="blue" onClick={() => { navigator.clipboard.writeText(link).then(() => setToast("Link copied"), () => setToast(`Copy this link: ${link}`)); }} />
               {typeof navigator.share === "function" ? <Btn label="SHARE" onClick={() => void navigator.share({ title: "Mempire battle", text: `Battle me in Mempire: sealed decks on Zama FHE`, url: link }).catch(() => {})} /> : null}
             </div>
             <p className="waiting"><span className="spin" /> Waiting for a challenger…</p>
@@ -1032,10 +1053,12 @@ function Result({ match, mySeat, spectator, foe, contract, onSent, onReceipts }:
     return { mine: sum(end, mySeat), theirs: sum(end, 1 - mySeat), full: Math.max(1, sum(start, mySeat)) };
   }, [match.seed, match.waves, mySeat]);
   const canRematch = !spectator && match.mode !== "friend" && !!match.seats[1 - mySeat]?.bot;
+  const [backedUp, setBackedUp] = useState(readBackedUp);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [again, setAgain] = useState<{ busy?: boolean; text?: string; err?: boolean }>({});
   const rematch = async () => {
     const me = player();
-    const n = loadProfile().name.trim().slice(0, 18) || "Emperor";
+    const n = loadProfile().name.trim().slice(0, 18) || `Emperor ${me.address.slice(-4)}`;
     setAgain({ busy: true, text: "Creating your match on Sepolia… ~20 s" });
     try {
       const m = await api.create(me.address, n, "ai");
@@ -1111,6 +1134,13 @@ function Result({ match, mySeat, spectator, foe, contract, onSent, onReceipts }:
             </div>
           ) : null}
         </div></div>
+        {won && !backedUp ? (
+          <div className="backup">
+            <span>Your Gems and chest cards belong to this browser's player key. Back it up so they can't vanish with the browser data.</span>
+            <Btn label="BACK UP" tone="green" size="sm" onClick={() => setProfileOpen(true)} />
+          </div>
+        ) : null}
+        {profileOpen ? createPortal(<ProfileSheet onClose={() => { setProfileOpen(false); setBackedUp(readBackedUp()); }} />, document.body) : null}
         {canRematch ? <div style={{ marginTop: 14 }}><Btn label="REMATCH" size="lg" icon="/ui/play.webp" busy={again.busy} onClick={rematch} /></div> : null}
         <div className="row resrow" style={{ marginTop: 10 }}>
           <Btn label="HOME" tone="ghost" size="sm" onClick={() => go("/")} />
@@ -1121,6 +1151,14 @@ function Result({ match, mySeat, spectator, foe, contract, onSent, onReceipts }:
       </div>
     </div>
   );
+}
+
+function readBackedUp() {
+  try {
+    return localStorage.getItem("mempire.backedUp.v1") === "1";
+  } catch {
+    return false;
+  }
 }
 
 function Fail({ text, onRetry }: { text: string; onRetry?: () => void }) {
