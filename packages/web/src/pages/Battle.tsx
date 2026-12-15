@@ -25,6 +25,7 @@ import {
 
 /** Revealed waves play back at 2x: a 20 s wave of the engine takes 10 s on screen. */
 const PLAY_TPS = 40;
+const SITE = "https://mempire-zama.vercel.app";
 const SPELL = 5;
 type Pick = { slot: number; spot: number };
 type Hand = { cards: number[]; next: number; ms: number; wave: number };
@@ -36,6 +37,8 @@ const costOf = (card: number) => ARCHETYPE_COST[ROSTER[card].archetype];
 function usePoll(id: string, address: Hex) {
   const [match, setMatch] = useState<Match | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [kick, setKick] = useState(0);
+  const fails = useRef(0);
   const fast = match && ["lobby", "dealing", "revealing", "settling", "chest", "deck"].includes(match.phase);
   useEffect(() => {
     let on = true;
@@ -45,9 +48,11 @@ function usePoll(id: string, address: Hex) {
         const m = await api.match(id, address);
         if (!on) return;
         setMatch(m);
+        fails.current = 0;
         setErr(null);
       } catch (e) {
-        if (on) setErr((e as Error).message);
+        // One blip (Traefik while the relay seals) is normal: only show an error after 3 misses in a row.
+        if (on && ++fails.current >= 3) setErr((e as Error).message);
       }
       if (on) t = setTimeout(tick, fast ? 1500 : 2500);
     };
@@ -56,14 +61,19 @@ function usePoll(id: string, address: Hex) {
       on = false;
       clearTimeout(t);
     };
-  }, [id, fast]);
-  return { match, setMatch, err };
+  }, [id, fast, kick]);
+  const retry = () => {
+    fails.current = 0;
+    setErr(null);
+    setKick((k) => k + 1);
+  };
+  return { match, setMatch, err, retry };
 }
 
 export function Battle({ id }: { id: string }) {
   const me = player();
   useState(() => applyEquippedSkin()); // before the arena mounts: textures are painted once per mount
-  const { match, setMatch, err: pollErr } = usePoll(id, me.address);
+  const { match, setMatch, err: pollErr, retry: pollRetry } = usePoll(id, me.address);
   const [info, setInfo] = useState<Info | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   useEffect(() => {
@@ -424,7 +434,7 @@ export function Battle({ id }: { id: string }) {
   }, [showResult]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (fatal) return <Fail text={`Relay offline: ${fatal}`} />;
-  if (!match) return pollErr ? <Fail text={pollErr} /> : <Loading text="Opening the arena…" />;
+  if (!match) return pollErr ? <Fail text={pollErr} onRetry={pollRetry} /> : <Loading text="Opening the arena…" />;
 
   if (match.phase === "lobby") {
     const host = match.seats[0];
@@ -479,7 +489,7 @@ export function Battle({ id }: { id: string }) {
       <header className="bhud">
         <button className="round" onClick={() => go("/")} aria-label="Leave the arena">✕</button>
         <div className="wavepill">
-          <b>{match.suddenDeath && match.wave >= TOTAL_WAVES ? "SUDDEN DEATH" : `WAVE ${waveNo > TOTAL_WAVES ? TOTAL_WAVES : waveNo}/${TOTAL_WAVES}`}</b>
+          <b>{match.phase === "deck" || match.phase === "dealing" ? "SETUP" : match.suddenDeath && match.wave >= TOTAL_WAVES ? "SUDDEN DEATH" : `WAVE ${waveNo > TOTAL_WAVES ? TOTAL_WAVES : waveNo}/${TOTAL_WAVES}`}</b>
           <span>{phaseLabel}{match.phase === "sealing" && match.deadline && !view.playing && !(match.sealed?.[0] && match.sealed?.[1]) ? ` · ${Math.max(0, Math.ceil((match.deadline - now) / 1000))}s` : ""}</span>
         </div>
         <div className="crownpill" aria-label={`Crowns: you ${view.crowns[mySeat]}, them ${view.crowns[1 - mySeat]}`}>
@@ -734,6 +744,43 @@ function Result({ match, mySeat, spectator, foe, onReceipts }: { match: Match; m
     const end = replay(match.seed, undefined, match.waves, resultTick(match.waves.length));
     return { mine: sum(end, mySeat), theirs: sum(end, 1 - mySeat), full: Math.max(1, sum(start, mySeat)) };
   }, [match.seed, match.waves, mySeat]);
+  const canRematch = !spectator && match.mode !== "friend" && !!match.seats[1 - mySeat]?.bot;
+  const [again, setAgain] = useState<{ busy?: boolean; text?: string; err?: boolean }>({});
+  const rematch = async () => {
+    const me = player();
+    const n = loadProfile().name.trim().slice(0, 18) || "Emperor";
+    setAgain({ busy: true, text: "Creating your match on Sepolia… ~20 s" });
+    try {
+      const m = await api.create(me.address, n, "ai");
+      try {
+        localStorage.setItem("mempire.lastMatch.v1", m.id);
+      } catch {
+        /* ignore */
+      }
+      go(`/m/${m.id}`);
+    } catch (e) {
+      setAgain({ text: (e as Error).message, err: true });
+    }
+  };
+  const share = async () => {
+    const verdict = spectator ? `${draw ? "DRAW" : `${nameOf(r.winner)} WON`}: ${nameOf(0)} vs ${nameOf(1)}` : `${won ? "VICTORY" : draw ? "DRAW" : "DEFEAT"} vs ${foe}`;
+    const url = `${SITE}/#/verify/${match.matchId ?? match.id}`;
+    const text = `${verdict}, sealed with Zama FHE. Verify: ${url}`;
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title: "Mempire", text });
+        return;
+      }
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setAgain({ text: "Copied to clipboard" });
+    } catch {
+      setAgain({ text: `Copy this: ${text}` });
+    }
+  };
   return (
     <div className="scrim result">
       <Confetti run={won} />
@@ -747,8 +794,8 @@ function Result({ match, mySeat, spectator, foe, onReceipts }: { match: Match; m
           <div className="towerhp" aria-label={`Tower health: yours ${hp.mine}, theirs ${hp.theirs}`}>
             <span className="dim">Tower health</span>
             <div className="hpbars">
-              <i className="me" style={{ width: `${(hp.mine / hp.full) * 100}%` }} /><b>{hp.mine.toLocaleString()}</b>
-              <i className="them" style={{ width: `${(hp.theirs / hp.full) * 100}%` }} /><b>{hp.theirs.toLocaleString()}</b>
+              <em>{spectator ? nameOf(mySeat) : "You"}</em><i className="me" style={{ width: `${(hp.mine / hp.full) * 100}%` }} /><b>{hp.mine.toLocaleString()}</b>
+              <em>{foe}</em><i className="them" style={{ width: `${(hp.theirs / hp.full) * 100}%` }} /><b>{hp.theirs.toLocaleString()}</b>
             </div>
           </div>
           {r.winner !== 2 && r.crowns[0] === r.crowns[1] ? (
@@ -780,6 +827,11 @@ function Result({ match, mySeat, spectator, foe, onReceipts }: { match: Match; m
           <Btn label="HOME" tone="ghost" onClick={() => go("/")} />
           <Btn label="VERIFY" tone="blue" onClick={() => go(`/verify/${match.matchId ?? match.id}`)} />
         </div>
+        <div className="row" style={{ marginTop: 10 }}>
+          {canRematch ? <Btn label="REMATCH" busy={again.busy} onClick={rematch} /> : null}
+          <Btn label="SHARE" tone="blue" onClick={share} />
+        </div>
+        {again.text ? <p className={again.err ? "err" : "note"} role="status" style={{ marginTop: 10 }}>{again.text}</p> : null}
       </div>
     </div>
   );
@@ -788,10 +840,11 @@ function Result({ match, mySeat, spectator, foe, onReceipts }: { match: Match; m
 function Loading({ text }: { text: string }) {
   return <div className="center"><span className="spin" /><p className="dim">{text}</p></div>;
 }
-function Fail({ text }: { text: string }) {
+function Fail({ text, onRetry }: { text: string; onRetry?: () => void }) {
   return (
     <div className="center">
       <p className="err">{text}</p>
+      {onRetry ? <Btn label="RETRY" tone="blue" size="sm" onClick={onRetry} /> : null}
       <Btn label="HOME" tone="ghost" size="sm" onClick={() => go("/")} />
     </div>
   );

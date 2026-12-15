@@ -417,11 +417,12 @@ h2.h { font-family: var(--display); font-weight: 400; font-size: 24px; margin: 1
 .coachmark.low { top: auto; bottom: 10px; }
 
 .towerhp { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
-.hpbars { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; font-size: 12px; }
+.hpbars { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 8px; align-items: center; font-size: 12px; }
 .hpbars i { display: block; height: 8px; border-radius: 4px; min-width: 2px; transition: width 0.8s var(--spring); }
 .hpbars i.me { background: linear-gradient(90deg, #3a8bff, #8fd0ff); }
 .hpbars i.them { background: linear-gradient(90deg, #ff4d6d, #ff9fb2); }
 .hpbars b { font-variant-numeric: tabular-nums; }
+.hpbars em { font-style: normal; font-weight: 800; opacity: .75; max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Home: 4-step loop strip (replaces the long "how a battle goes" text) */
 .loop4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }

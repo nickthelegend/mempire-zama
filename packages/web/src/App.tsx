@@ -30,7 +30,7 @@ export default function App() {
     return (
       <div className="stage">
         <div className="phone battlephone">
-          <Battle id={battle[1]} />
+          <Battle key={battle[1]} id={battle[1]} />
         </div>
       </div>
     );
