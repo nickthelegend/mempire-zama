@@ -29,13 +29,25 @@ export const loadInfo = () => {
 export function useInfo() {
   const [info, setInfo] = useState<Info | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
+    // The relay restarts on deploys: keep retrying every 5 s (showing the error meanwhile) instead of leaving BATTLE
+    // disabled until the page is reloaded.
     let on = true;
-    loadInfo().then((i) => on && setInfo(i), (e: Error) => on && setErr(e.message));
+    let t: ReturnType<typeof setTimeout> | undefined;
+    loadInfo().then(
+      (i) => on && (setInfo(i), setErr(null)),
+      (e: Error) => {
+        if (!on) return;
+        setErr(e.message);
+        t = setTimeout(() => setTries((n) => n + 1), 5000);
+      },
+    );
     return () => {
       on = false;
+      clearTimeout(t);
     };
-  }, []);
+  }, [tries]);
   return { info, err };
 }
 

@@ -155,16 +155,17 @@ export function TowerMesh({ index }: { index: number }) {
                 ? [-edge, top + 0.13, off]
                 : [edge, top + 0.13, off];
           return (
+            // team-coloured battlements: from the top-down camera they outline each tower in blue or red
             <mesh key={`${side}-${i}`} position={pos}>
-              <boxGeometry args={[0.32, 0.3, 0.32]} />
-              <meshStandardMaterial color={STONE} roughness={0.85} />
+              <boxGeometry args={[0.34, 0.32, 0.34]} />
+              <meshStandardMaterial color={trim} roughness={0.55} emissive={trim} emissiveIntensity={0.35 + glow * 0.4} />
             </mesh>
           );
         })
       ))}
       {/* coloured band identifying the side */}
       <mesh position={[0, h1 + 0.06, 0]}>
-        <boxGeometry args={[baseW * 0.82, 0.16, baseW * 0.82]} />
+        <boxGeometry args={[baseW * 0.84, 0.26, baseW * 0.84]} />
         <meshStandardMaterial color={trim} roughness={0.6} emissive={trim} emissiveIntensity={glow} />
       </mesh>
 

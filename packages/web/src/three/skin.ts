@@ -61,7 +61,7 @@ export const SKIN_LOOK: Record<ArenaSkinId, SkinLook> = {
     fog: '#14072b', ambient: '#8f7cff', ambientI: 0.7, sun: '#d48cff', sunI: 1.2, sunPos: [22, 19, 4],
     fill: '#3ee6ff', fillI: 1.1,
     trim: '#ff4fd8', trimEmissive: '#ff4fd8', trimGlow: 1.6,
-    stone: '#4a4380', stoneDark: '#2a2550', towerGlow: 1.4, fieldGlow: 0.9,
+    stone: '#6d5fd6', stoneDark: '#3b318a', towerGlow: 1.4, fieldGlow: 0.9,
     riverBed: '#05122e', torch: '#3ee6ff',
     crowd: {
       blue: ['#1b1838', '#231d48', '#14112a'],
