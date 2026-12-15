@@ -72,14 +72,12 @@ export function Shop() {
             <img src="/ui/item-gem.webp" alt="" width={48} height={48} />
             <div>
               <b className="display" style={{ fontSize: 26 }}>{g.gems ? g.gems.value.toLocaleString() : "🔒 ••••"}</b>
-              <div className="dim small">Mempire Gems · ERC-7984 confidential token</div>
+              <div className="dim small">Gems · encrypted</div>
             </div>
           </div>
           {g.gems ? <Btn label="HIDE" tone="ghost" size="sm" style={{ width: 90 }} onClick={g.hide} /> : <Btn label="REVEAL" tone="blue" size="sm" style={{ width: 110 }} busy={g.busy} onClick={() => g.reveal(stats)} />}
         </div>
-        <p className="dim small" style={{ marginBottom: 0 }}>
-          Your balance is encrypted on Sepolia. Only your key can decrypt it, through the Zama KMS{g.gems?.ms ? ` (${(g.gems.ms / 1000).toFixed(1)} s)` : ""}. You earn Gems from wins (a random amount drawn under FHE) and the daily Clock-In.
-        </p>
+        <p className="dim small" style={{ marginBottom: 0 }}>Only you can see this. Win battles and Clock In to earn more.</p>
         {g.err ? <p className="err">{g.err}</p> : null}
         {err ? <p className="err">{err}</p> : null}
       </Panel>
@@ -107,12 +105,12 @@ export function Shop() {
           {msg.text} {msg.tx ? <a href={txUrl(msg.tx)} target="_blank" rel="noreferrer">tx ↗</a> : null}
         </p>
       ) : null}
-      <Panel>
-        <b className="display" style={{ fontSize: 17 }}>How a confidential purchase works</b>
-        <p className="dim small" style={{ lineHeight: 1.5, marginBottom: 0 }}>
-          You sign "buy skin". The contract computes <span className="mono">enough = balance ≥ price</span> on ciphertexts, transfers <span className="mono">select(enough, price, 0)</span>, and ORs <span className="mono">enough</span> into your encrypted ownership flag. It never reverts, so a failed purchase looks exactly like a good one to everyone but you.
+      <details className="why">
+        <summary>How is a purchase private?</summary>
+        <p className="dim small">
+          The contract checks <span className="mono">balance ≥ price</span> on encrypted numbers and never reverts, so a failed buy looks exactly like a good one to everyone but you.
         </p>
-      </Panel>
+      </details>
     </div>
   );
 }

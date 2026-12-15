@@ -48,7 +48,7 @@ export function CardSheet({ id, onClose, owned }: { id: number; onClose: () => v
             {stats.map(([k, v]) => <div key={k} className="well"><span className="dim small">{k}</span><b>{v}</b></div>)}
           </div>
           {t ? <div className="note" style={{ marginTop: 10 }}><b>{t.name}</b>: {t.blurb}</div> : null}
-          <p className="dim small" style={{ marginBottom: 0 }}>Level 1 for everyone. These are the engine's real numbers, the same ones the relay and the Verify replay use.</p>
+          <p className="dim small" style={{ marginBottom: 0 }}>Level 1 for everyone. Real engine numbers.</p>
         </div>
       </div>
     </div>

@@ -437,7 +437,7 @@ export function Battle({ id }: { id: string }) {
         <b className="display" style={{ fontSize: 30 }}>Friend battle {match.id}</b>
         {amHost ? (
           <>
-            <p className="dim">Send this link. When your friend joins, the contract opens the match and you both seal your decks.</p>
+            <p className="dim">Send this link to a friend.</p>
             <div className="sharebox"><span className="mono">{link}</span></div>
             <div className="row" style={{ width: "100%" }}>
               <Btn label="COPY LINK" tone="blue" onClick={() => { void navigator.clipboard?.writeText(link); setToast("Link copied"); }} />
@@ -447,7 +447,7 @@ export function Battle({ id }: { id: string }) {
           </>
         ) : (
           <>
-            <p className="dim"><b style={{ color: "#fff" }}>{host.name}</b> challenged you. Your deck is encrypted in your browser; they never see your hand, and you never see theirs.</p>
+            <p className="dim"><b style={{ color: "#fff" }}>{host.name}</b> challenged you. Neither of you can see the other’s hand.</p>
             <label className="namefield" style={{ width: "100%" }}>
               <span className="dim small">Your name</span>
               <input value={joinName} onChange={(e) => setJoinName(e.target.value)} maxLength={18} placeholder="Emperor" />
@@ -516,12 +516,12 @@ export function Battle({ id }: { id: string }) {
             <img src="/ui/wave.webp" alt="" />
             <p>
               {sel !== null
-                ? "Now tap a glowing ring on the field. Units go on your side; spells land on theirs."
+                ? "Tap a glowing ring to drop it."
                 : picks.length === 0
-                  ? "These 4 cards were decrypted for your key only. Tap one to pick it (hold a card for its stats)."
+                  ? "Your secret hand. Tap a card."
                   : picks.length === 1
-                    ? "Add a second drop, or seal now. Both sides seal at once, so nobody can react to you."
-                    : "Two drops ready. Seal it: your picks are encrypted right here before they leave."}
+                    ? "Add one more, or SEAL."
+                    : "Ready. Hit SEAL!"}
             </p>
             <button className="linkbtn" onClick={endTut}>skip</button>
           </div>
@@ -582,7 +582,7 @@ export function Battle({ id }: { id: string }) {
               ) : (
                 <Btn
                   label={picks.length ? `SEAL ${picks.length} DROP${picks.length > 1 ? "S" : ""}` : "SEAL A PASS"}
-                  sub={hand && hand.wave === match.wave ? `wave ${waveNo} · encrypted here, nobody sees it` : handErr ? "couldn't decrypt your hand" : "decrypting your hand with your key…"}
+                  sub={hand && hand.wave === match.wave ? `wave ${waveNo} · hidden from them` : handErr ? "couldn't decrypt your hand" : "opening your hand…"}
                   busy={sealing?.busy}
                   disabled={!canPick}
                   onClick={seal}
@@ -595,8 +595,8 @@ export function Battle({ id }: { id: string }) {
                 <p><b>Coach:</b> {match.coach.text}</p>
                 <Btn label="USE" tone="green" size="sm" style={{ width: 70 }} disabled={!canPick} onClick={applyCoach} />
               </div>
-            ) : match.coachOn && !mySealed && match.phase === "sealing" ? <p className="kms">🧠 Coach is reading your hand (you granted it)…</p> : null}
-            {hand && hand.wave === match.wave ? <p className="kms">🔑 Hand decrypted by your key only · {(hand.ms / 1000).toFixed(1)} s</p> : null}
+            ) : match.coachOn && !mySealed && match.phase === "sealing" ? <p className="kms">🧠 Coach is thinking…</p> : null}
+            {hand && hand.wave === match.wave ? <p className="kms">🔑 Only you can see this hand</p> : null}
             {handErr ? <p className="err">Your hand: {handErr}</p> : null}
             {sealing?.err ? <p className="err" role="alert">{sealing.err}</p> : null}
           </>
@@ -661,10 +661,10 @@ function RevealStrip({ wave, index, mySeat, foe }: { wave: { cards: number[]; sp
 function DeckSealing({ step, phase, onRetry }: { step: { step: number; ms?: number; err?: string } | null; phase: string; onRetry: () => void }) {
   const s = phase === "dealing" ? 4 : step?.step ?? 0;
   const rows = [
-    ["Encrypting your 8 cards in this browser", step?.ms ? `${step.ms} ms` : ""],
-    ["Signing and sending the ciphertexts", ""],
-    ["Contract shuffles both decks under FHE", ""],
-    ["Dealing: your hand is granted to your key only", ""],
+    ["Encrypting your deck", step?.ms ? `${(step.ms / 1000).toFixed(1)} s` : ""],
+    ["Sending it sealed", ""],
+    ["Shuffling under FHE", ""],
+    ["Dealing your hand", ""],
   ];
   return (
     <div className="decksteps">

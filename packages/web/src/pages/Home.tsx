@@ -59,17 +59,16 @@ export function Home() {
         <img className="lock" src="/ui/lock.webp" alt="" />
         <div className="k">SEASON · SEALED WAVES</div>
         <div className="t">Nobody sees your cards</div>
-        <div className="s">Deck, hand and every drop are encrypted on-chain until they hit the arena</div>
       </div>
 
       <Panel className="rise">
         <label className="namefield">
-          <span className="dim small">Your name in the arena</span>
+          <span className="dim small">Your name</span>
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={18} placeholder="Emperor" autoComplete="nickname" />
         </label>
-        <Btn label="BATTLE" sub="vs Emperor AI · 4 sealed waves" size="lg" icon="/ui/play.webp" busy={busy} disabled={!!infoErr} onClick={() => battle("ai")} />
+        <Btn label="BATTLE" sub="vs AI · 4 waves" size="lg" icon="/ui/play.webp" busy={busy} disabled={!!infoErr} onClick={() => battle("ai")} />
         <div style={{ marginTop: 10 }}>
-          <Btn label="BATTLE A FRIEND" sub="send a link · neither of you sees the other's hand" tone="blue" disabled={busy || !!infoErr} onClick={() => battle("friend")} />
+          <Btn label="BATTLE A FRIEND" sub="send a link" tone="blue" disabled={busy || !!infoErr} onClick={() => battle("friend")} />
         </div>
         {err ? <p className="err" role="alert">{err}</p> : null}
         {infoErr ? <p className="err" role="alert">Relay offline: {infoErr}</p> : null}
@@ -82,10 +81,9 @@ export function Home() {
 
       <Panel className="rise">
         <div className="between">
-          <h3 className="display" style={{ margin: 0, fontSize: 20 }}>Your sealed deck</h3>
+          <h3 className="display" style={{ margin: "0 0 10px", fontSize: 20 }}>🔒 Your deck</h3>
           <span className="avgcost dim small"><i className="drop">{avg.toFixed(1)}</i> avg elixir</span>
         </div>
-        <p className="dim small" style={{ margin: "4px 0 10px" }}>Encrypted in this browser before it leaves. The chain shuffles it blind.</p>
         <div className="deckrow">
           {deck.map((id) => <Card key={id} id={id} />)}
         </div>
@@ -112,7 +110,7 @@ export function Home() {
 
       <Panel className="rise">
         <div className="between" style={{ marginBottom: 10 }}>
-          <h3 className="display" style={{ margin: 0, fontSize: 20 }}>On-chain record</h3>
+          <h3 className="display" style={{ margin: 0, fontSize: 20 }}>Record</h3>
           {info ? <a className="tag" href={addrUrl(info.contract)} target="_blank" rel="noreferrer">contract {short(info.contract)} ↗</a> : null}
         </div>
         <div className="stat3">
@@ -120,20 +118,15 @@ export function Home() {
           <div className="well"><b>{stats ? stats.wins : "–"}</b><span>wins</span></div>
           <div className="well"><b>{stats ? stats.owned.reduce((a, b) => a + b, 0) : "–"}</b><span>chest cards</span></div>
         </div>
-        <p className="dim small" style={{ margin: "10px 0 0" }}>Kept by the MempireArena contract for <span className="mono">{short(me.address)}</span>, your browser key.</p>
       </Panel>
 
       <Panel className="rise">
-        <div className="between" style={{ marginBottom: 10 }}>
-          <h3 className="display" style={{ margin: 0, fontSize: 20 }}>How a battle goes</h3>
-          <button className="tag purple" onClick={() => go("/fair")}>why it's fair →</button>
+        <div className="loop4">
+          {[["/ui/lock.webp", "Seal deck"], ["/ui/stamp.webp", "Seal drops"], ["/ui/item-vs.webp", "Wave hits"], ["/ui/item-chest-closed.webp", "Fair chest"]].map(([src, t], k) => (
+            <div key={t} className="lp"><img src={src} alt="" /><b>{t}</b>{k < 3 ? <i aria-hidden>›</i> : null}</div>
+          ))}
         </div>
-        <div className="steps">
-          <div className="step"><span className="n"><img src="/ui/lock.webp" alt="" /></span><div><b>Seal your deck</b><p>8 cards, encrypted here. The contract shuffles them under FHE and deals you 4. Only your key can read them.</p></div></div>
-          <div className="step"><span className="n"><img src="/ui/stamp.webp" alt="" /></span><div><b>Seal your drops</b><p>Each wave, both sides lock in up to 2 plays at once. No peeking, no reacting.</p></div></div>
-          <div className="step"><span className="n"><img src="/ui/item-vs.webp" alt="" /></span><div><b>The wave hits</b><p>Only the cards you played are revealed, with a KMS proof the contract checks. Then the arena fights it out.</p></div></div>
-          <div className="step"><span className="n"><img src="/ui/item-chest-closed.webp" alt="" /></span><div><b>Win a fair chest</b><p>The card inside is drawn by on-chain FHE randomness. Nobody, not even us, picks it.</p></div></div>
-        </div>
+        <button className="linkbtn" style={{ marginTop: 8 }} onClick={() => go("/fair")}>Why nobody can cheat →</button>
       </Panel>
     </div>
   );

@@ -70,7 +70,7 @@ export function Daily() {
       {done ? (
         <div className="clocked"><img src="/ui/stamp.webp" alt="" /> <b className="display">CLOCKED IN</b></div>
       ) : (
-        <Btn label="CLOCK IN" sub="+ encrypted Gems · signed by your key, relay pays gas" size="lg" busy={busy} disabled={!live} onClick={claim} />
+        <Btn label="CLOCK IN" sub="+ encrypted Gems" size="lg" busy={busy} disabled={!live} onClick={claim} />
       )}
       {!live && !err ? <p className="dim small">Checking your streak on Sepolia…</p> : null}
       {err ? <p className="err">{err}</p> : null}

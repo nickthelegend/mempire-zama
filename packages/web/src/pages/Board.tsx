@@ -19,7 +19,7 @@ export function Board() {
         <h2 className="display boardtitle">Leaderboard</h2>
       </div>
       <Panel>
-        <p className="dim small" style={{ marginTop: 0 }}>Wins and battles are counted by the MempireArena contract. Your deck, hands and Gems stay encrypted; only results are public.</p>
+        <p className="dim small" style={{ marginTop: 0 }}>Counted on-chain. Only results are public.</p>
         {err ? <p className="err">{err}</p> : !rows ? <p className="dim">Loading…</p> : !rows.length ? <p className="dim">No battles yet. Be the first emperor.</p> : (
           <ol className="board">
             {rows.map((r, i) => (

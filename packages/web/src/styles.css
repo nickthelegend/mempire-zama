@@ -422,3 +422,18 @@ h2.h { font-family: var(--display); font-weight: 400; font-size: 24px; margin: 1
 .hpbars i.me { background: linear-gradient(90deg, #3a8bff, #8fd0ff); }
 .hpbars i.them { background: linear-gradient(90deg, #ff4d6d, #ff9fb2); }
 .hpbars b { font-variant-numeric: tabular-nums; }
+
+/* Home: 4-step loop strip (replaces the long "how a battle goes" text) */
+.loop4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.loop4 .lp { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.loop4 .lp img { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); }
+.loop4 .lp b { font-size: 11px; line-height: 1.1; letter-spacing: .02em; }
+.loop4 .lp i { position: absolute; right: -6px; top: 12px; font-style: normal; font-size: 20px; opacity: .45; }
+
+/* Collapsed "why" explainers: one tap to read, out of the way otherwise */
+details.why { border-radius: 14px; background: rgba(255,255,255,.04); padding: 10px 14px; }
+details.why summary { cursor: pointer; font-weight: 800; font-size: 14px; list-style: none; opacity: .8; }
+details.why summary::-webkit-details-marker { display: none; }
+details.why summary::before { content: "ⓘ  "; }
+details.why[open] summary { margin-bottom: 6px; }
+details.why p { margin: 0; line-height: 1.5; }

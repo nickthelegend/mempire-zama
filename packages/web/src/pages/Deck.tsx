@@ -62,7 +62,7 @@ export function DeckPage() {
           <Btn label={saved ? "SAVED" : "SAVE DECK"} tone={saved ? "ghost" : "green"} size="sm" disabled={deck.length !== 8 || saved} onClick={save} />
           <Btn label="BATTLE" size="sm" disabled={deck.length !== 8 || !saved} onClick={() => go("/")} />
         </div>
-        {deck.length !== 8 ? <p className="note" style={{ marginTop: 10 }}>Pick exactly 8 different cards. Every card is level 1, so it's skill, not spend.</p> : null}
+        {deck.length !== 8 ? <p className="note" style={{ marginTop: 10 }}>Pick 8 cards. All level 1: skill, not spend.</p> : null}
       </Panel>
 
       <div className="filters" role="tablist" aria-label="Filter cards">
