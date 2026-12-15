@@ -41,3 +41,13 @@ body.
   play on top. If a sheet fails to load, the unit falls back to its card art.
 - **Card sheet** (`components/Fighter.tsx`): the fighter walks in and attacks on a loop; reduced motion shows the
   ready pose.
+
+## Dec 15 additions
+
+- **$BTC re-rendered as a crossbow knight** (it is a Ranged card; the old art had a sword and shield). Card art and its
+  walk-and-shoot sheet were generated with ChatGPT from the old card as the reference, then cut with the same rules:
+  one shared scale per sheet, feet pinned at y = 309, enclosed white gaps (crossbow string) made transparent.
+- **Fog-of-war icons:** `ui/ambush.webp` (trap jaw under a cloth), `ui/ambush-hit.webp` (net on a shield),
+  `ui/surge.webp` (gold bolt with a gem), `ui/nopeek.webp` (locked eye), cut from one 2x2 sheet.
+- **VS splash:** `ui/vs-splash.webp`, the emperor kid against the hooded Mempire AI, behind the arena loading screen
+  and the versus intro.
