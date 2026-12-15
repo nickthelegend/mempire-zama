@@ -679,3 +679,7 @@ details.why p { margin: 0; line-height: 1.5; }
 .trayerr .row { display: flex; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .review .rvrow.wait i { animation: none; } }
 .result .backup { display: flex; gap: 10px; align-items: center; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(60, 207, 122, 0.1); border: 1px solid rgba(60, 207, 122, 0.35); font-size: 13px; line-height: 1.35; text-align: left; }
+.handcard.short { animation: shortShake 0.4s ease-in-out; }
+.handcard.short .card { border-color: #ff5a7a; }
+@keyframes shortShake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .handcard.short { animation: none; } }

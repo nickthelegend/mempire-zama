@@ -18,7 +18,7 @@ export function Cards() {
         <div className="between">
           <div>
             <div className="display" style={{ fontSize: 20 }}>Chest cards: {stats ? total : "–"}</div>
-            <p className="dim small" style={{ margin: "4px 0 0" }}>Won from fair chests. All 32 are free to play.</p>
+            <p className="dim small" style={{ margin: "4px 0 0" }}>{stats && total === 0 ? "Win a battle to roll a fair FHE chest. All 32 are free to play." : "Won from fair chests. All 32 are free to play."}</p>
           </div>
           <img src="/ui/chest_magic.webp" alt="" width={64} height={64} />
         </div>

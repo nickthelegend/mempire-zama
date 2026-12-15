@@ -302,6 +302,7 @@ export function Battle({ id }: { id: string }) {
   }, [mySealed, match?.wave]);
   const canPick = !!match && match.phase === "sealing" && !mySealed && !!hand && hand.wave === match.wave && !view.playing && !sealing?.busy && !timeUp;
 
+  const [shake, setShake] = useState<number | null>(null);
   function choose(slot: number) {
     if (!canPick || !hand) return;
     if (picks.some((p) => p.slot === slot)) {
@@ -311,6 +312,8 @@ export function Battle({ id }: { id: string }) {
     if (picks.length >= 2) return setToast("Two drops per wave. Tap a picked card to take it back.");
     if (spent + costOf(hand.cards[slot]) > Math.floor(elixir + 0.2)) {
       sfx("error", 0.4);
+      setShake(slot);
+      setTimeout(() => setShake(null), 420);
       return setToast(`Not enough elixir: ${costOf(hand.cards[slot])} needed, ${Math.max(0, Math.floor(elixir) - spent)} left`);
     }
     sfx("click", 0.4);
@@ -790,7 +793,7 @@ export function Battle({ id }: { id: string }) {
                 const card = hand && hand.wave === match.wave ? hand.cards[slot] : null;
                 const pk = picks.findIndex((p) => p.slot === slot);
                 return (
-                  <button key={slot} className={`handcard ${sel === slot ? "lift" : ""} ${pk >= 0 ? "picked" : ""}`}
+                  <button key={slot} className={`handcard ${sel === slot ? "lift" : ""} ${pk >= 0 ? "picked" : ""} ${shake === slot ? "short" : ""}`}
                     onPointerDown={() => {
                       longPressed.current = false;
                       if (card === null) return;
