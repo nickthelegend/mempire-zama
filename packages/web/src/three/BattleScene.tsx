@@ -464,7 +464,47 @@ function useKickCanvasMeasure(el: React.RefObject<HTMLDivElement | null>): void 
  * the native arena (mobile/src/arena/NativeArena.tsx, which mounts it in a
  * @react-three/fiber/native Canvas). One scene, two hosts.
  */
-export type SpotRing = { x: number; z: number; color: string; strong?: boolean; dim?: boolean };
+export type SpotRing = { x: number; z: number; color: string; strong?: boolean; dim?: boolean; label?: string; sub?: string };
+
+/** A billboard tag over a drop ring ("ATTACK · left lane"), so a spot says what it does before you tap it. */
+const tagCache = new Map<string, THREE.SpriteMaterial>();
+function tagMaterial(label: string, sub: string, color: string): THREE.SpriteMaterial | null {
+  if (typeof document === 'undefined') return null;
+  const key = `${label}|${sub}|${color}`;
+  const hit = tagCache.get(key);
+  if (hit) return hit;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 112;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const font = getComputedStyle(document.documentElement).getPropertyValue('--display').trim() || 'sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.font = `44px ${font}`;
+  const w = Math.min(248, Math.max(ctx.measureText(label).width, sub ? 150 : 0) + 34);
+  ctx.fillStyle = 'rgba(10, 8, 34, 0.86)';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect((256 - w) / 2, 6, w, sub ? 98 : 62, 18);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(label, 128, sub ? 40 : 38);
+  if (sub) {
+    ctx.font = '600 26px system-ui, sans-serif';
+    ctx.fillStyle = color;
+    ctx.fillText(sub, 128, 80);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+  tagCache.set(key, m);
+  return m;
+}
 
 /** Sealed Waves drop spots: glowing rings on the field, pulsing when picked. */
 function SpotRings({ spots }: { spots: SpotRing[] }) {
@@ -482,6 +522,11 @@ function SpotRings({ spots }: { spots: SpotRing[] }) {
     });
   });
   return (
+    <>
+    {spots.map((p, i) => {
+      const m = p.label ? tagMaterial(p.label, p.sub ?? '', p.color) : null;
+      return m ? <sprite key={`t${i}`} material={m} position={[p.x, 1.7, p.z]} scale={[3.3, 1.45, 1]} renderOrder={903} /> : null;
+    })}
     <group ref={root}>
       {spots.map((p, i) => (
         <group key={i} position={[p.x, 0.08, p.z]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -494,6 +539,7 @@ function SpotRings({ spots }: { spots: SpotRing[] }) {
         </group>
       ))}
     </group>
+    </>
   );
 }
 

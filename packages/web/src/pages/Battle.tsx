@@ -37,6 +37,19 @@ type Hand = { cards: number[]; next: number; ms: number; wave: number };
 type Info = { contract: Hex; relayer: Hex; ai: Hex; coach?: Hex };
 
 /** Names are in world x; seenFrom turns them into this player's left and right. */
+/**
+ * What a drop spot does, shown on its ring. Units walk their lane to the enemy princess tower (engine pickTargetTower):
+ * a bridge drop hits it first, a back drop starts by your own tower and meets anything coming at it. Centre units sit on
+ * the x = 9 line, which the engine counts as the right lane (world x), so the tag says which lane they really take.
+ */
+const UNIT_ROLE = ["DEFEND", "SUPPORT", "ATTACK", "DEFEND", "SUPPORT", "ATTACK", "DEFEND", "ATTACK"] as const;
+const UNIT_LANE = ["left", "left", "left", "right", "right", "right", "right", "right"] as const;
+const SPELL_TAG = ["left tower", "right tower", "KING", "left bridge", "right bridge", "centre", "left back", "right back"] as const;
+function spotTag(arch: number, spot: number, seat: 0 | 1): { label: string; sub?: string } {
+  const s = spot % SPOTS;
+  if (arch === SPELL) return { label: seenFrom(seat, SPELL_TAG[s]).toUpperCase() };
+  return { label: UNIT_ROLE[s], sub: `${seenFrom(seat, UNIT_LANE[s])} lane` };
+}
 const spotName = (card: number, spot: number, seat: 0 | 1) => seenFrom(seat, (ROSTER[card]?.archetype === SPELL ? SPELL_SPOT_NAMES : UNIT_SPOT_NAMES)[spot % SPOTS]);
 const laneName = (lane: number, seat: 0 | 1) => seenFrom(seat, LANE_NAMES[lane]);
 const costOf = (card: number) => ARCHETYPE_COST[ROSTER[card].archetype];
@@ -375,7 +388,8 @@ export function Battle({ id }: { id: string }) {
       const arch = ROSTER[hand.cards[sel]].archetype;
       for (let s = 0; s < SPOTS; s++) {
         const p = spotToXY(mySeat, arch, s);
-        out.push({ x: p.x / FP, z: p.y / FP, color: arch === SPELL ? "#ff5c7a" : "#7cffb2" });
+        const color = arch === SPELL ? "#ff5c7a" : UNIT_ROLE[s] === "ATTACK" ? "#ffb347" : UNIT_ROLE[s] === "DEFEND" ? "#6ecbff" : "#7cffb2";
+        out.push({ x: p.x / FP, z: p.y / FP, color, ...spotTag(arch, s, mySeat) });
       }
     }
     for (const pk of picks) {
@@ -662,9 +676,9 @@ export function Battle({ id }: { id: string }) {
         {view.playing ? <div className="playbar"><i style={{ width: `${((view.tick % WAVE_TICKS) / WAVE_TICKS) * 100}%` }} /></div> : null}
         {taunt && strip === null && !["settling", "review", "chest", "over"].includes(match.phase) ? <p className="bubble" key={taunt.text}>{taunt.text}</p> : null}
         {sel !== null && hand && !tut ? (
-          <div className="hint">Tap a glowing spot to drop <b>${ROSTER[hand.cards[sel]].ticker}</b></div>
+          <div className="hint">{ROSTER[hand.cards[sel]].archetype === SPELL ? <>Pick the tower <b>${ROSTER[hand.cards[sel]].ticker}</b> hits</> : <>Drop <b>${ROSTER[hand.cards[sel]].ticker}</b>: it walks its lane</>}</div>
         ) : sel === null && canPick && picks.length === 0 && match.wave === 0 && !tut ? (
-          <div className="hint">Pick a card, then a glowing spot</div>
+          <div className="hint">Pick a card: <b>bridge</b> attacks, <b>back</b> defends</div>
         ) : null}
         {strip !== null && match.waves[strip] ? <RevealStrip wave={match.waves[strip]} index={strip} mySeat={mySeat} foe={foe?.name ?? "Them"} myTrap={traps[strip]} /> : null}
         {!view.playing && !spectator && ((match.phase === "sealing" && mySealed) || match.phase === "revealing") ? (
@@ -685,7 +699,7 @@ export function Battle({ id }: { id: string }) {
             <img src="/ui/wave.webp" alt="" />
             <p>
               {sel !== null
-                ? "Tap a glowing spot to drop it."
+                ? "Bridge = hits their tower first. Back = guards yours."
                 : picks.length === 0
                   ? "Your secret hand. Tap a card."
                   : picks.length === 1
