@@ -48,7 +48,8 @@ const SPELL_TAG = ["left tower", "right tower", "KING", "left bridge", "right br
 function spotTag(arch: number, spot: number, seat: 0 | 1): { label: string; sub?: string } {
   const s = spot % SPOTS;
   if (arch === SPELL) return { label: seenFrom(seat, SPELL_TAG[s]).toUpperCase() };
-  return { label: UNIT_ROLE[s], sub: `${seenFrom(seat, UNIT_LANE[s])} lane` };
+  // Centre spots walk a side lane in the engine; say so, so "centre … left lane" doesn't read as a bug.
+  return { label: UNIT_ROLE[s], sub: s >= 6 ? `centre → ${seenFrom(seat, UNIT_LANE[s])}` : `${seenFrom(seat, UNIT_LANE[s])} lane` };
 }
 const spotName = (card: number, spot: number, seat: 0 | 1) => seenFrom(seat, (ROSTER[card]?.archetype === SPELL ? SPELL_SPOT_NAMES : UNIT_SPOT_NAMES)[spot % SPOTS]);
 const laneName = (lane: number, seat: 0 | 1) => seenFrom(seat, LANE_NAMES[lane]);
@@ -1056,7 +1057,7 @@ function Review({ match, mySeat, spectator, contract, onSent }: { match: Match; 
           {rv?.disputed ? "Disputed on-chain: no rewards, no stats"
             : losers.every((s) => rv?.accepted[s]) ? whoSigned(losers)
             : rv?.finalized ? "No dispute in 10 minutes: finalised"
-            : step.busy ?? `Waiting for ${losers.filter((s) => !rv?.accepted[s]).map(nameOf).join(" and ")} to sign it off (or ${left} min)`}
+            : step.busy ?? (step.hash && losers.includes(mySeat) && !rv?.accepted[mySeat] ? "Your sign-off is confirming on Sepolia…" : null) ?? `Waiting for ${losers.filter((s) => !rv?.accepted[s]).map(nameOf).join(" and ")} to sign it off (or ${left} min)`}
         </span>
       </div>
       {step.hash ? <a className="small" href={`https://sepolia.etherscan.io/tx/${step.hash}`} target="_blank" rel="noreferrer">Your sign-off on Etherscan ↗</a> : null}

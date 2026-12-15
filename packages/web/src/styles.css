@@ -683,3 +683,9 @@ details.why p { margin: 0; line-height: 1.5; }
 .handcard.short .card { border-color: #ff5a7a; }
 @keyframes shortShake { 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .handcard.short { animation: none; } }
+
+/* Reveal strip: cards big enough that tickers and the AMBUSHED ribbon read in full on a 375px phone */
+.battle .strip figure { width: 52px; }
+.battle .strip .card .foot { font-size: 9px; padding: 6px 1px 2px; text-align: center; text-overflow: clip; letter-spacing: -0.02em; }
+.battle .strip .fx { font-size: 8px; letter-spacing: -0.01em; }
+.battle .strip-fx { font-size: 12px; }
