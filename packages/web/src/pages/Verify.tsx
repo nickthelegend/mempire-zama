@@ -168,7 +168,7 @@ export function Verify({ id }: { id: string }) {
       <h2 className="h">Verify battle #{id}</h2>
       <Panel>
         <p className="dim small" style={{ marginTop: 0 }}>
-          Read directly from <a className="mono" href={addrUrl(chain.contract)} target="_blank" rel="noreferrer">MempireArena {short(chain.contract)} ↗</a> on Sepolia, then replayed in this browser with the same deterministic engine. The relay isn't asked anything.
+          Read directly from <a className="mono" href={addrUrl(chain.contract)} target="_blank" rel="noreferrer">MempireArena {short(chain.contract)} ↗</a> on Sepolia, then replayed in this browser with the same deterministic engine. The verdict uses only contract data.
         </p>
         {check ? (
           <div className={`verdict ${check.hashOk && check.winnerOk && check.crownsOk ? "ok" : "bad"}`}>
