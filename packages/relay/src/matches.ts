@@ -7,14 +7,16 @@
  * deterministic battle to settle it, and the HTTP-facing match state.
  *
  * What this relay can and cannot see: it holds the AI seat's key, so it can decrypt the AI's own hand. It holds the
- * coach key, which can decrypt a seat's hand only after that seat signs a Coach consent on-chain. It can never decrypt
- * a human's deck, hand or sealed plays otherwise: the FHE ACL grants those to the player's address only, and a play's
- * card and spot become public only after both seats have sealed.
+ * coach key, which can decrypt a seat's hand only after that seat signs a Coach consent on-chain, and (contract rule)
+ * only once the other seat has sealed that wave. It can never decrypt a human's deck, hand or sealed plays otherwise:
+ * the FHE ACL grants those to the player's address only, and a play's card and spot become public only after both
+ * seats have sealed. Since v4 it never even carries them: each seat sends its own deck and seals (their input proofs are
+ * bound to the seat's address), and the relay only tops up the seat's gas and watches the chain.
  */
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Address, type Hex, concat, keccak256, zeroAddress } from "viem";
+import { type Address, type Hex, zeroAddress } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import type { ZamaSDK } from "@zama-fhe/sdk";
 import {
@@ -23,7 +25,7 @@ import {
 } from "@mempire/sim";
 
 import { aiTrap, coachTip, decide, describePlays, taunt } from "./ai.ts";
-import { DOMAIN, Phase, TYPES, WAVE_WINDOW_S, chestHandles, getMatch, handOf, pendingHandles, relayer, type Written } from "./chain.ts";
+import { DOMAIN, Phase, WAVE_WINDOW_S, chestHandles, getMatch, handOf, makeWriter, pendingHandles, relayer, syncHead, verifySeatTx, type Written } from "./chain.ts";
 import { PROOF_DIR, STATE_DIR, requireKey } from "./config.ts";
 import { createFhe, encryptU8s, publicDecrypt, userDecrypt } from "./fhe.ts";
 
@@ -78,9 +80,11 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export function createMatches() {
   const rel = relayer();
   const ai = privateKeyToAccount(requireKey("MEMPIRE_AI_KEY"));
+  const aiW = makeWriter(ai); // the AI seat sends its own deck and seals, like any player
+  void rel.fund(ai.address).catch((e) => console.warn(`[relay] AI gas top-up failed: ${errMsg(e)}`));
   const coachKey = process.env.MEMPIRE_COACH_KEY as Hex | undefined;
   const coach = coachKey ? privateKeyToAccount(coachKey) : undefined;
-  const relSdk = createFhe(rel.account); // public decryption + encrypting the AI's inputs (bound to the relayer)
+  const relSdk = createFhe(rel.account); // public decryption
   let aiSdkCache: ZamaSDK | undefined;
   const aiSdk = () => (aiSdkCache ??= createFhe(ai));
   let coachSdkCache: ZamaSDK | undefined;
@@ -116,7 +120,6 @@ export function createMatches() {
     console.log(`[match ${it.m.id}] ${label}: ${w.hash} (gas ${w.gas})`);
     touch(it);
   };
-  const deadlineS = () => BigInt(Math.floor(Date.now() / 1000) + 900);
   const chainId = (it: Internal) => {
     if (!it.m.matchId) throw new Error("This match isn't on-chain yet (waiting for a friend to join)");
     return BigInt(it.m.matchId);
@@ -176,12 +179,10 @@ export function createMatches() {
 
   async function submitAiDeck(it: Internal) {
     const id = chainId(it);
-    const enc = await encryptU8s(relSdk, rel.address, it.aiDeck);
-    const deadline = deadlineS();
-    const cardsHash = keccak256(concat(enc.handles));
-    const sig = await ai.signTypedData({ domain: DOMAIN, types: TYPES, primaryType: "Deck", message: { matchId: id, seat: 1, cardsHash, deadline } });
+    await rel.fund(ai.address);
+    const enc = await encryptU8s(relSdk, ai.address, it.aiDeck);
     it.deckSent[1] = true;
-    const w = await rel.write("submitDeck", [id, 1, enc.handles, enc.proof, deadline, sig]);
+    const w = await aiW.write("submitDeck", [id, 1, enc.handles, enc.proof]);
     it.m.decked[1] = true;
     tx(it, "AI deck (encrypted, FHE dedupe + shuffle + deal)", w);
   }
@@ -195,15 +196,8 @@ export function createMatches() {
     const plan = decide(board, 1, handIds);
     const trap = aiTrap(it.m.waves);
     it.aiLog.push({ wave, hand: handIds, next: clear.get(next)!, plan: `${plan.why}; ambush ${seenFrom(0, LANE_NAMES[trap])} lane (as the human sees it)` });
-    const enc = await encryptU8s(relSdk, rel.address, [...plan.plays, trap]);
-    const deadline = deadlineS();
-    const sig = await ai.signTypedData({
-      domain: DOMAIN,
-      types: TYPES,
-      primaryType: "Seal",
-      message: { matchId: id, wave, seat: 1, playA: enc.handles[0], playB: enc.handles[1], trap: enc.handles[2], deadline },
-    });
-    const w = await rel.write("seal", [id, wave, 1, [enc.handles[0], enc.handles[1], enc.handles[2]], enc.proof, deadline, sig]);
+    const enc = await encryptU8s(relSdk, ai.address, [...plan.plays, trap]);
+    const w = await aiW.write("seal", [id, wave, 1, [enc.handles[0], enc.handles[1], enc.handles[2]], enc.proof]);
     it.m.sealed[1] = true;
     tx(it, `wave ${wave + 1}: AI seal (encrypted)${resolved(w)}`, w);
   }
@@ -267,8 +261,16 @@ export function createMatches() {
     try {
       const id = chainId(it);
       await it.decksDone;
-      // Both decks dealt: the contract opens wave 1.
-      await waitFor(it, async () => (await getMatch(id)).phase !== Phase.Deck, 4000);
+      // Both decks dealt (each seat sends its own): the contract opens wave 1.
+      await waitFor(it, async () => {
+        await syncHead();
+        const c = await getMatch(id);
+        for (const s of [0, 1] as const) if (c.dealt[s] && !it.m.decked[s]) {
+          it.m.decked[s] = true;
+          touch(it);
+        }
+        return c.phase !== Phase.Deck;
+      }, 4000);
 
       for (let wave = 0; wave < (m.suddenDeath ? MAX_WAVES : TOTAL_WAVES); wave++) {
         const c = await getMatch(id);
@@ -284,9 +286,26 @@ export function createMatches() {
           await aiSeal(it, wave);
         }
 
-        // Wait for the human seals (the second one resolves the wave), or close the wave once the window has passed.
-        await waitFor(it, () => (m.sealed[0] && m.sealed[1]) || Date.now() > m.deadline! + 5000);
-        if (!(m.sealed[0] && m.sealed[1])) {
+        // Wait for the human seals, sent by the players themselves (the second one resolves the wave), or close the wave
+        // once the window has passed. The chain is the source of truth: a seal the browser didn't report still counts.
+        let open = true;
+        await waitFor(it, async () => {
+          if (m.sealed[0] && m.sealed[1]) return true;
+          await syncHead();
+          const c = await getMatch(id);
+          if (c.phase !== Phase.Sealing || c.wave !== wave) {
+            open = false;
+            m.sealed = [true, true];
+            touch(it);
+            return true;
+          }
+          for (const s of [0, 1] as const) if (c.sealedBy[s] && !m.sealed[s]) {
+            m.sealed[s] = true;
+            touch(it);
+          }
+          return Date.now() > m.deadline! + 5000;
+        }, 3000);
+        if (open && !(m.sealed[0] && m.sealed[1])) {
           for (let i = 0; ; i++) {
             try {
               tx(it, `wave ${wave + 1}: closeWave (missing seal plays nothing, FHE resolve)`, await rel.write("closeWave", [id], { latest: true }));
@@ -442,6 +461,8 @@ export function createMatches() {
         coachLog: [],
         updatedAt: now,
       };
+      // v4: the player sends its own deck and seals, so its key gets a little Sepolia ETH for gas first.
+      await rel.fund(address);
       if (mode === "friend") {
         it.m.id = newLobbyCode();
         matches.set(it.m.id, it);
@@ -451,6 +472,9 @@ export function createMatches() {
       matches.set(it.m.id, it);
       return it.m;
     },
+
+    /** Tops up a player's gas: since v4 a seat sends its own encrypted deck and seals. */
+    fund: (address: Address) => rel.fund(address),
 
     /** A friend joins a lobby: only now is the match created on-chain (both seat addresses are fixed there). */
     async join(id: string, address: Address, name: string): Promise<Match> {
@@ -464,6 +488,7 @@ export function createMatches() {
       if (same(address, ai.address) || same(address, rel.address)) throw new Error("Use your own address");
       const nm = cleanName(name);
       remember(address, nm);
+      await rel.fund(address);
       it.m.seats[1] = { address, name: nm, bot: false };
       touch(it);
       try {
@@ -476,46 +501,32 @@ export function createMatches() {
       return it.m;
     },
 
-    /** A human's encrypted deck: the browser encrypted it bound to the relayer and signed the 8 handles. */
-    async deck(id: string, address: Address, handles: Hex[], proof: Hex, deadline: bigint, sig: Hex): Promise<Match> {
+    /** A player sent its own encrypted deck (submitDeck from its key): the relay checks the receipt and records it. */
+    async deck(id: string, address: Address, hash: Hex): Promise<Match> {
       const it = get(id);
       const seat = seatOf(it, address);
-      if (!["deck", "dealing"].includes(it.m.phase) || it.deckSent[seat]) throw new Error(it.deckSent[seat] ? "Deck already submitted" : "Decks aren't open");
-      if (handles.length !== 8) throw new Error("A deck is 8 encrypted cards");
+      if (it.m.txs.some((t) => t.hash === hash)) return it.m;
+      const w = await verifySeatTx(hash, address, "DeckSubmitted");
+      const ev = w.logs.find((l) => l.eventName === "DeckSubmitted")!.args as { matchId: bigint; seat: number };
+      if (ev.matchId !== chainId(it) || Number(ev.seat) !== seat) throw new Error("That deck is for another match or seat");
       it.deckSent[seat] = true;
-      if (it.deckSent[0] && it.deckSent[1]) it.m.phase = "dealing";
-      touch(it);
-      try {
-        const w = await rel.write("submitDeck", [chainId(it), seat, handles, proof, deadline, sig]);
-        it.m.decked[seat] = true;
-        tx(it, `${it.m.seats[seat].name}'s deck (encrypted, FHE dedupe + shuffle + deal)`, w);
-      } catch (e) {
-        it.deckSent[seat] = false;
-        if (it.m.phase === "dealing") it.m.phase = "deck";
-        touch(it);
-        throw e;
-      }
+      it.m.decked[seat] = true;
+      if (it.m.decked[0] && it.m.decked[1] && it.m.phase === "deck") it.m.phase = "dealing";
+      tx(it, `${it.m.seats[seat].name}'s deck, sent by their own key (encrypted, FHE dedupe + shuffle + deal)`, w);
       return it.m;
     },
 
-    /** A human's two sealed plays for the current wave (encrypted bound to the relayer, EIP-712 signed). */
-    async seal(id: string, address: Address, wave: number, playA: Hex, playB: Hex, trap: Hex, proof: Hex, deadline: bigint, sig: Hex): Promise<Match> {
+    /** A player sent its own sealed plays (seal from its key): the relay checks the receipt and records it. */
+    async seal(id: string, address: Address, hash: Hex): Promise<Match> {
       const it = get(id);
       const seat = seatOf(it, address);
       const m = it.m;
-      if (m.phase !== "sealing") throw new Error("Sealing isn't open");
-      if (wave !== m.wave) throw new Error(`Wrong wave: wave ${m.wave + 1} is open`);
-      if (m.sealed[seat]) throw new Error("You already sealed this wave");
-      m.sealed[seat] = true;
-      touch(it);
-      try {
-        const w = await rel.write("seal", [chainId(it), wave, seat, [playA, playB, trap], proof, deadline, sig]);
-        tx(it, `wave ${wave + 1}: ${m.seats[seat].name}'s seal (encrypted)${resolved(w)}`, w);
-      } catch (e) {
-        m.sealed[seat] = false;
-        touch(it);
-        throw e;
-      }
+      if (m.txs.some((t) => t.hash === hash)) return m;
+      const w = await verifySeatTx(hash, address, "Sealed");
+      const ev = w.logs.find((l) => l.eventName === "Sealed")!.args as { matchId: bigint; wave: number; seat: number };
+      if (ev.matchId !== chainId(it) || Number(ev.seat) !== seat) throw new Error("That seal is for another match or seat");
+      if (Number(ev.wave) === m.wave) m.sealed[seat] = true;
+      tx(it, `wave ${Number(ev.wave) + 1}: ${m.seats[seat].name}'s seal, sent by their own key (encrypted)${resolved(w)}`, w);
       return m;
     },
 

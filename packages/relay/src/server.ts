@@ -111,17 +111,10 @@ createServer(async (req, res) => {
         return send(res, 200, await matches.setCoach(id, addr(b.address), b.on, big(b.deadline, "deadline"), sig(b.sig)));
       case "emote":
         return send(res, 200, matches.emote(id, addr(b.address), String(b.emote ?? "")));
-      case "deck": {
-        if (!Array.isArray(b.handles) || b.handles.length !== 8) throw new Error("handles must be 8 encrypted cards");
-        const handles = b.handles.map((h, i) => handle(h, `handles[${i}]`));
-        return send(res, 200, await matches.deck(id, addr(b.address), handles, hex(b.proof, "proof"), big(b.deadline, "deadline"), sig(b.sig)));
-      }
+      case "deck":
+        return send(res, 200, await matches.deck(id, addr(b.address), handle(b.hash, "hash")));
       case "seal":
-        return send(
-          res,
-          200,
-          await matches.seal(id, addr(b.address), Number(b.wave), handle(b.playA, "playA"), handle(b.playB, "playB"), handle(b.trap, "trap"), hex(b.proof, "proof"), big(b.deadline, "deadline"), sig(b.sig)),
-        );
+        return send(res, 200, await matches.seal(id, addr(b.address), handle(b.hash, "hash")));
       default:
         return send(res, 404, { error: "not found" });
     }

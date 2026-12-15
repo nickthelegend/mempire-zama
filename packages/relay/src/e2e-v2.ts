@@ -12,12 +12,12 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type Hex, type PrivateKeyAccount, concat, keccak256, zeroHash } from "viem";
+import { type Hex, type PrivateKeyAccount, zeroHash } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { NONE, ROSTER, STARTER_DECK, WAVE_TICKS, replay } from "@mempire/sim";
 
 import { decide } from "./ai.ts";
-import { DOMAIN, TYPES, handOf, playByte } from "./chain.ts";
+import { DOMAIN, TYPES, handOf, makeWriter, playByte } from "./chain.ts";
 import { CONTRACT, GEMS, PROOF_DIR, requireKey } from "./config.ts";
 import { createFhe, encryptU8s, tryDecrypt, userDecrypt } from "./fhe.ts";
 import { createMatches, type Match } from "./matches.ts";
@@ -44,10 +44,9 @@ const check = (ok: boolean, what: string) => {
 async function sendDeck(m: Match, me: PrivateKeyAccount, sdk: ReturnType<typeof createFhe>, deck: number[]) {
   const id = BigInt(m.matchId!);
   const seat = m.seats.findIndex((s) => s.address === me.address);
-  const enc = await encryptU8s(sdk, matches.relayer, deck);
-  const dl = deadline();
-  const sig = await me.signTypedData({ domain: DOMAIN, types: TYPES, primaryType: "Deck", message: { matchId: id, seat, cardsHash: keccak256(concat(enc.handles)), deadline: dl } });
-  await matches.deck(m.id, me.address, enc.handles, enc.proof, dl, sig);
+  const enc = await encryptU8s(sdk, me.address, deck);
+  const w = await makeWriter(me).write("submitDeck", [id, seat, enc.handles, enc.proof]);
+  await matches.deck(m.id, me.address, w.hash);
   log(`[${m.id}] ${me === A ? "A" : "B"} deck sent: ${deck.map(name).join(" ")}`);
 }
 
@@ -56,10 +55,9 @@ async function sealPlays(m: Match, me: PrivateKeyAccount, sdk: ReturnType<typeof
   const seat = m.seats.findIndex((s) => s.address === me.address);
   // Each seat ambushes a lane too (wave-dependent, so some waves hit and some miss).
   const trap = (wave + seat) % 3;
-  const e = await encryptU8s(sdk, matches.relayer, [...plays, trap]);
-  const dl = deadline();
-  const sig = await me.signTypedData({ domain: DOMAIN, types: TYPES, primaryType: "Seal", message: { matchId: id, wave, seat, playA: e.handles[0], playB: e.handles[1], trap: e.handles[2], deadline: dl } });
-  await matches.seal(m.id, me.address, wave, e.handles[0], e.handles[1], e.handles[2], e.proof, dl, sig);
+  const e = await encryptU8s(sdk, me.address, [...plays, trap]);
+  const w = await makeWriter(me).write("seal", [id, wave, seat, [e.handles[0], e.handles[1], e.handles[2]], e.proof]);
+  await matches.seal(m.id, me.address, w.hash);
 }
 
 async function myHand(m: Match, seat: number, sdk: ReturnType<typeof createFhe>) {

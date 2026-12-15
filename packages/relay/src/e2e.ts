@@ -1,18 +1,18 @@
 /**
- * End-to-end on Sepolia: a scripted human (MEMPIRE_E2E_KEY, signs only) plays a full Sealed Waves match against the AI
- * seat through the same match engine the HTTP API uses. It encrypts its deck and seals exactly as the browser does
- * (encrypt bound to the relayer, EIP-712 signature by the player), decrypts its own hand through the KMS, and checks
- * that the relayer is refused when it tries to decrypt that hand. Prints every transaction and writes
- * docs/proof/match-<id>.json.
+ * End-to-end on Sepolia (v4): a scripted human (MEMPIRE_E2E_KEY) plays a full Sealed Waves match against the AI seat
+ * through the same match engine the HTTP API uses. Like the browser, it encrypts its deck and seals bound to its OWN
+ * address and sends them from its own key (the relay only tops up its gas), decrypts its own hand through the KMS, and
+ * checks the attacks v4 closes: the relayer can't send my deck for me, and the AI key can't re-use my encrypted deck in a
+ * sham match it opens; the relayer and the AI are refused when they try to decrypt my hand. Prints every transaction
+ * and writes docs/proof/v4/match-<id>.json.
  *
  *   pnpm --filter @mempire/relay e2e
  */
-import { concat, keccak256 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { NONE, ROSTER, STARTER_DECK, WAVE_TICKS, replay } from "@mempire/sim";
 
 import { decide } from "./ai.ts";
-import { DOMAIN, TYPES, handOf } from "./chain.ts";
+import { handOf, makeWriter, relayer } from "./chain.ts";
 import { requireKey } from "./config.ts";
 import { createFhe, encryptU8s, tryDecrypt, userDecrypt } from "./fhe.ts";
 import { createMatches } from "./matches.ts";
@@ -25,19 +25,34 @@ const relSdk = createFhe(privateKeyToAccount(requireKey("MEMPIRE_RELAYER_KEY")))
 const t0 = Date.now();
 const log = (s: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1).padStart(6)}s] ${s}`);
 const name = (c: number) => (c === NONE ? "-" : ROSTER[c]?.ticker ?? `#${c}`);
-const deadline = () => BigInt(Math.floor(Date.now() / 1000) + 900);
+const mine = makeWriter(me);
+const rel = relayer();
+const aiKey = privateKeyToAccount(requireKey("MEMPIRE_AI_KEY"));
+const refused = async (what: string, fn: () => Promise<unknown>) => {
+  try {
+    await fn();
+  } catch (e) {
+    log(`${what}: refused (${((e as { shortMessage?: string }).shortMessage ?? (e as Error).message).split("\n")[0].slice(0, 120)})`);
+    return;
+  }
+  throw new Error(`ATTACK WORKED: ${what}`);
+};
 
 let m = await matches.create(me.address, "e2e");
 const id = BigInt(m.id);
 log(`match ${m.id} created, seed ${m.seed}; me ${me.address} vs AI ${matches.ai}`);
 
-// My deck: encrypted in this process with my key's SDK, bound to the relayer (it submits), signed by me.
-const enc = await encryptU8s(sdk, matches.relayer, STARTER_DECK);
-const cardsHash = keccak256(concat(enc.handles));
-const dl = deadline();
-const deckSig = await me.signTypedData({ domain: DOMAIN, types: TYPES, primaryType: "Deck", message: { matchId: id, seat: 0, cardsHash, deadline: dl } });
-m = await matches.deck(m.id, me.address, enc.handles, enc.proof, dl, deckSig);
-log(`my deck sent (${STARTER_DECK.map(name).join(" ")}), encrypted in ${enc.ms} ms`);
+// My deck: encrypted bound to (arena, MY address), so only my own transaction can use it.
+const enc = await encryptU8s(sdk, me.address, STARTER_DECK);
+log(`my deck encrypted in ${enc.ms} ms (${STARTER_DECK.map(name).join(" ")})`);
+await refused("the relayer sends my encrypted deck for me", () => rel.write("submitDeck", [id, 0, enc.handles, enc.proof]));
+const shamW = await rel.write("createMatch", [aiKey.address, rel.address]);
+const sham = (shamW.logs.find((l) => l.eventName === "MatchCreated")!.args as { matchId: bigint }).matchId;
+log(`relayer opened sham match ${sham} with the AI key as seat 0: ${shamW.hash}`);
+await refused("the AI key deals itself my encrypted deck in that sham match", () => makeWriter(aiKey).write("submitDeck", [sham, 0, enc.handles, enc.proof]));
+const dw = await mine.write("submitDeck", [id, 0, enc.handles, enc.proof]);
+m = await matches.deck(m.id, me.address, dw.hash);
+log(`my deck sent from my own key: ${dw.hash} (gas ${dw.gas})`);
 
 let probed = false;
 const sealedWaves = new Set<number>();
@@ -63,15 +78,9 @@ while (!["over", "error"].includes(m.phase)) {
     // I play like the AI's heuristic would, from my seat.
     const plan = decide(replay(m.seed, undefined, m.waves, wave * WAVE_TICKS), 0, handIds);
     const trap = wave % 3; // ambush a lane each wave (left, right, centre, ...)
-    const e = await encryptU8s(sdk, matches.relayer, [...plan.plays, trap]);
-    const sdl = deadline();
-    const sig = await me.signTypedData({
-      domain: DOMAIN,
-      types: TYPES,
-      primaryType: "Seal",
-      message: { matchId: id, wave, seat: 0, playA: e.handles[0], playB: e.handles[1], trap: e.handles[2], deadline: sdl },
-    });
-    m = await matches.seal(m.id, me.address, wave, e.handles[0], e.handles[1], e.handles[2], e.proof, sdl, sig);
+    const e = await encryptU8s(sdk, me.address, [...plan.plays, trap]);
+    const sw = await mine.write("seal", [id, wave, 0, [e.handles[0], e.handles[1], e.handles[2]], e.proof]);
+    m = await matches.seal(m.id, me.address, sw.hash);
     log(`wave ${wave + 1}: sealed ${plan.picks.map((p) => `${name(p.card)}@${p.spot}`).join(", ") || "nothing"} (${plan.why})`);
   }
   await sleep(1500);

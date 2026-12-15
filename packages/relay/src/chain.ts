@@ -1,4 +1,4 @@
-import { type Address, type Hex, createPublicClient, createWalletClient, http, parseEventLogs } from "viem";
+import { type Address, type Hex, type LocalAccount, createPublicClient, createWalletClient, http, parseEther, parseEventLogs } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "viem/chains";
 
@@ -12,12 +12,6 @@ export const contract = { address: CONTRACT, abi: mempireAbi } as const;
 
 export const DOMAIN = { name: "Mempire", version: "1", chainId: sepolia.id, verifyingContract: CONTRACT } as const;
 export const TYPES = {
-  Deck: [
-    { name: "matchId", type: "uint256" },
-    { name: "seat", type: "uint8" },
-    { name: "cardsHash", type: "bytes32" },
-    { name: "deadline", type: "uint64" },
-  ],
   Coach: [
     { name: "matchId", type: "uint256" },
     { name: "seat", type: "uint8" },
@@ -35,24 +29,15 @@ export const TYPES = {
     { name: "skin", type: "uint8" },
     { name: "deadline", type: "uint64" },
   ],
-  Seal: [
-    { name: "matchId", type: "uint256" },
-    { name: "wave", type: "uint8" },
-    { name: "seat", type: "uint8" },
-    { name: "playA", type: "bytes32" },
-    { name: "playB", type: "bytes32" },
-    { name: "trap", type: "bytes32" },
-    { name: "deadline", type: "uint64" },
-  ],
 } as const;
 
 /** A play byte: hand slot 0-3 (4-7 = no play) and spot 0-7. */
 export const playByte = (slot: number, spot: number) => (slot & 7) | ((spot & 7) << 3);
 
 /**
- * The relayer sends nearly every write to MempireArena (players only sign), so the chain state at its last receipt's
- * block is the latest state that matters. Public RPCs are load-balanced and a node may lag a few blocks behind, so reads
- * and simulations are pinned to that block (retrying "header not found" until the node serving it has caught up).
+ * Reads are pinned to the newest block this process has seen (its own receipts, players' receipts it verified, or a
+ * fresh block number while polling). Public RPCs are load-balanced and a node may lag a few blocks behind, so a read
+ * never goes back in time; "header not found" is retried until the node serving it has caught up.
  */
 let pinned: bigint | undefined;
 export const pin = (b: bigint) => {
@@ -70,6 +55,11 @@ export async function retryRead<T>(fn: () => Promise<T>): Promise<T> {
       await new Promise((r) => setTimeout(r, 1500));
     }
   }
+}
+
+/** Moves the pin to the chain head (players now send their own deck and seals, so the relay polls for them). */
+export async function syncHead() {
+  pin(await publicClient.getBlockNumber());
 }
 
 export async function getMatch(id: bigint) {
@@ -90,20 +80,27 @@ export async function chestHandles(id: bigint): Promise<[Hex, Hex]> {
   return [card, roll];
 }
 
-const FHE_GAS: Record<string, bigint> = { submitDeck: 15_000_000n, seal: 12_000_000n, closeWave: 12_000_000n, settle: 2_500_000n };
+/** Fixed limits for the FHE-heavy calls (a lagging node's estimate can miss the seal that makes a call resolve the wave). Only gas used is paid. */
+export const FHE_GAS: Record<string, bigint> = { submitDeck: 18_000_000n, seal: 16_000_000n, closeWave: 16_000_000n, settle: 2_500_000n };
 
 export type TxLog = ReturnType<typeof parseEventLogs<typeof mempireAbi>>;
 export type Written = { hash: Hex; logs: TxLog; gas: bigint; block: bigint };
 
-/** The relayer: pays gas for every move. Players and the AI seat only sign (EIP-712); they never hold ETH. */
-let relayerSingleton: ReturnType<typeof makeRelayer> | undefined;
-/** One relayer per process: a single nonce queue for every writer. */
+/**
+ * The relayer: creates matches, publishes KMS-proven reveals, settles, and tops up players' gas. Since v4 it never sends
+ * a player's deck or seal: a seat sends its own, so its encrypted inputs are bound to its own address.
+ */
+let relayerSingleton: ReturnType<typeof makeWriter> | undefined;
 export function relayer() {
-  return (relayerSingleton ??= makeRelayer());
+  return (relayerSingleton ??= makeWriter(privateKeyToAccount(requireKey("MEMPIRE_RELAYER_KEY"))));
 }
 
-function makeRelayer() {
-  const account = privateKeyToAccount(requireKey("MEMPIRE_RELAYER_KEY"));
+/** A gas top-up for a seat that sends its own moves: a whole match costs well under this at Sepolia gas prices. */
+export const SEAT_GAS = parseEther("0.0015");
+export const SEAT_GAS_MIN = parseEther("0.0006");
+
+/** One writer per key, each with its own nonce queue. */
+export function makeWriter(account: LocalAccount) {
   const wallet = createWalletClient({ account, chain: sepolia, transport: http(RPC_URL) });
   let queue: Promise<unknown> = Promise.resolve();
   /** Sends one contract call at a time (one nonce stream; closeWave simulates at the latest block because its check is on block time), simulating first so a revert fails loudly with its reason. */
@@ -122,5 +119,31 @@ function makeRelayer() {
     queue = job.catch(() => undefined);
     return job as Promise<Written>;
   }
-  return { address: account.address as Address, account, write };
+  /** Tops `to` up to SEAT_GAS when it holds less than SEAT_GAS_MIN. Returns the transfer hash, or null if not needed. */
+  async function fund(to: Address): Promise<Hex | null> {
+    const job = queue.then(async () => {
+      const bal = await publicClient.getBalance({ address: to });
+      if (bal >= SEAT_GAS_MIN) return null;
+      const hash = await wallet.sendTransaction({ to, value: SEAT_GAS - bal } as never);
+      const rc = await publicClient.waitForTransactionReceipt({ hash, timeout: 240_000 });
+      if (rc.status !== "success") throw new Error(`gas top-up to ${to} failed (${hash})`);
+      pin(rc.blockNumber);
+      return hash;
+    });
+    queue = job.catch(() => undefined);
+    return job as Promise<Hex | null>;
+  }
+  return { address: account.address as Address, account, write, fund };
+}
+
+/** A seat's own transaction, checked on-chain: sent by `from` to MempireArena, succeeded, and emitted `event`. */
+export async function verifySeatTx(hash: Hex, from: Address, event: "DeckSubmitted" | "Sealed"): Promise<Written> {
+  const rc = await publicClient.waitForTransactionReceipt({ hash, timeout: 240_000 });
+  if (rc.status !== "success") throw new Error(`That transaction reverted (${hash})`);
+  if (rc.from.toLowerCase() !== from.toLowerCase()) throw new Error("That transaction wasn't sent by your player key");
+  if (rc.to?.toLowerCase() !== CONTRACT.toLowerCase()) throw new Error("That transaction isn't to MempireArena");
+  const logs = parseEventLogs({ abi: mempireAbi, logs: rc.logs });
+  if (!logs.some((l) => l.eventName === event)) throw new Error(`No ${event} event in that transaction`);
+  pin(rc.blockNumber);
+  return { hash, logs, gas: rc.gasUsed, block: rc.blockNumber };
 }

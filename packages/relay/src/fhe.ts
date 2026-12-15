@@ -67,7 +67,7 @@ export async function tryDecrypt(sdk: ZamaSDK, handle: Hex, contract: Address = 
   }
 }
 
-/** Encrypt several euint8 values in one input proof, bound to (MempireArena, user). The relayer is `user` for every input it submits. */
+/** Encrypt several euint8 values in one input proof, bound to (MempireArena, user). `user` must be the address that sends the tx (v4: the seat itself). */
 export async function encryptU8s(sdk: ZamaSDK, user: Address, values: number[]): Promise<{ handles: Hex[]; proof: Hex; ms: number }> {
   const t0 = Date.now();
   const r = await withRetry(
