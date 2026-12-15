@@ -106,7 +106,20 @@ export function makeWriter(account: LocalAccount) {
   /** Sends one contract call at a time (one nonce stream; closeWave simulates at the latest block because its check is on block time), simulating first so a revert fails loudly with its reason. */
   async function write(functionName: string, args: readonly unknown[], opts: { latest?: boolean } = {}): Promise<Written> {
     const job = queue.then(async () => {
-      const { request } = await retryRead(() => publicClient.simulateContract({ ...contract, account, functionName, args, ...(opts.latest ? {} : at()) } as never));
+      // A load-balanced RPC node can answer a call for a block it hasn't seen yet with older state, so a revert that a
+      // just-mined transaction should have cleared (BadPhase / BadWave right after a reveal) is retried a few times
+      // before it fails loudly.
+      let request: unknown;
+      for (let i = 0; ; i++) {
+        try {
+          ({ request } = await retryRead(() => publicClient.simulateContract({ ...contract, account, functionName, args, ...(opts.latest ? {} : at()) } as never)));
+          break;
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          if (i >= 5 || !/0x301c306b|0x9760fdab|BadPhase|BadWave/.test(msg)) throw e;
+          await new Promise((r) => setTimeout(r, 3000));
+        }
+      }
       // Public RPCs are load-balanced: a lagging node's gas estimate can miss the seal that makes this call resolve the
       // wave under FHE (7M+ gas), so the FHE-heavy calls get a fixed limit. Only gas used is paid.
       const fixed = FHE_GAS[functionName];
