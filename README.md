@@ -92,6 +92,8 @@ The mascot, the 32 fighter cards, chests, icons, emotes, logo and backgrounds ar
 arena; Classic Daylight, Golden Hour and Frozen Ledger are skins 1–3 in the shop (the deployed contract's source comment
 still calls skin 1 "neon").
 
+> This project is not audited, endorsed or operated by Zama. Use at your own risk.
+
 ## License
 
 MIT, Copyright (c) 2026 Nivesh Gajengi.

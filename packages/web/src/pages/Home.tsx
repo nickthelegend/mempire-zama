@@ -77,6 +77,7 @@ export function Home() {
         {busy && busyMode === "ai" ? <p className="dim small" role="status" style={{ margin: "10px 0 0", textAlign: "center" }}>Creating your match on Sepolia… ~20 s</p> : null}
         {err ? <p className="err" role="alert">{err}</p> : null}
         <button className="linkbtn" onClick={openPrimer}>How to play</button>
+        <p className="note" style={{ fontSize: 11, opacity: 0.7, textAlign: "center", margin: "6px 0 0" }}>This project is not audited, endorsed or operated by Zama. Use at your own risk.</p>
         {infoErr ? <p className="err" role="alert">Relay offline: {infoErr}</p> : null}
         {last && playedMatches().find((m) => m.id === last && !m.result) ? (
           <button className="linkbtn" onClick={() => go(`/m/${last}`)}>Back to battle #{last} →</button>
