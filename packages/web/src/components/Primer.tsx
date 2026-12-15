@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Btn } from "./kit.tsx";
 
-const SEEN = "mempire.primer.v1";
+const SEEN = "mempire.primer.v3"; // v3 adds Ambush + Surge, so returning players see it once more
 const EVENT = "mempire:primer";
 
 const STEPS = [
   { img: "/ui/stamp.webp", text: "Pick up to 2 cards, tap a spot, SEAL." },
-  { img: "/ui/lock.webp", text: "Both sides seal at once — nobody sees your drop first." },
+  { img: "/ui/lock.webp", text: "Both sides seal at once: nobody sees your drop first." },
+  { img: "/ui/ambush.webp", text: "Set a secret ambush on one enemy lane. Units that walk into it lose 45% HP. A miss is never revealed." },
+  { img: "/ui/surge.webp", text: "Each wave the chain rolls an encrypted surge: +35% HP and spell damage. Nobody can predict it." },
   { img: "/ui/crown.webp", text: "Most crowns after 4 waves wins. Tie → tower health." },
 ];
 

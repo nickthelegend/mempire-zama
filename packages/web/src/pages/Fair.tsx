@@ -18,6 +18,16 @@ const ROWS: [string, string, string][] = [
   ["The AI coach (opt-in)", "your signed consent adds the coach key to your hand's ACL for that match", "you and the coach, only after you sign. Switch it off and later hands stop being shared (access already granted to a past hand stays)"],
 ];
 
+// Who can read what, at a glance. "after" = only once the wave is revealed with a KMS proof.
+const WHO: [string, string, string, string, string][] = [
+  ["Your hand", "yes", "no", "no", "no"],
+  ["Your drop, this wave", "yes", "after", "after", "after"],
+  ["Your ambush lane", "yes", "1 bit", "1 bit", "1 bit"],
+  ["Surge roll", "after", "after", "after", "after"],
+  ["Your Gems", "yes", "no", "no", "no"],
+  ["Unplayed cards", "yes", "never", "never", "never"],
+];
+
 export function Fair() {
   const { info, err } = useInfo();
   const [open, setOpen] = useState<number | null>(0);
@@ -30,6 +40,19 @@ export function Fair() {
           counter it. In Mempire on Zama the deal, the hands and the drops are <b>encrypted on-chain</b> with fully homomorphic
           encryption. The contract computes on ciphertexts it can't read.
         </p>
+      </Panel>
+
+      <Panel>
+        <table className="whosees">
+          <caption className="display">Who can see it</caption>
+          <thead><tr><th /><th>You</th><th>Them</th><th>Server</th><th>Chain</th></tr></thead>
+          <tbody>
+            {WHO.map(([what, ...cols]) => (
+              <tr key={what}><th scope="row">{what}</th>{cols.map((c, i) => <td key={i} className={c === "yes" ? "y" : c === "no" || c === "never" ? "n" : "a"}>{c === "yes" ? "✓" : c === "no" || c === "never" ? "🔒" : c}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="dim small" style={{ margin: "8px 0 0" }}>"after": revealed with a KMS proof once both sides sealed. "1 bit": they learn only whether their unit walked into it.</p>
       </Panel>
 
       <div className="faq">

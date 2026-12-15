@@ -63,8 +63,8 @@ export default function App() {
 function TopBar({ addr }: { addr: `0x${string}` }) {
   const { stats } = useStats(addr);
   const gemsShown = useShownGems();
-  const [name, setName] = useState(() => loadProfile().name || "New Emperor");
-  useEffect(() => onProfile(() => setName(loadProfile().name || "New Emperor")), []);
+  const [name, setName] = useState(() => loadProfile().name || "Emperor");
+  useEffect(() => onProfile(() => setName(loadProfile().name || "Emperor")), []);
   const [profile, setProfile] = useState(false);
   return (
     <header className="topbar">

@@ -63,7 +63,8 @@ export function Daily() {
           <div key={d} className={`day ${d < ladder || (done && d === ladder) ? "got" : ""} ${d === ladder && !done ? "now" : ""}`}>
             <span>D{d}</span>
             <img src={d === 7 ? "/ui/chest_magic.webp" : "/ui/item-gem.webp"} alt="" />
-            <small>{d === 7 ? "bonus" : "🔒"}</small>
+            {/* MempireArena.claimDaily: 10 + 5 per streak day after the first (public); your balance stays encrypted */}
+            <small>+{10 + 5 * (d - 1)}</small>
           </div>
         ))}
       </div>

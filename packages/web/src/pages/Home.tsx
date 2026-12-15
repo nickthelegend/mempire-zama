@@ -16,6 +16,7 @@ export function Home() {
   const { info, err: infoErr } = useInfo();
   const { stats } = useStats(me.address);
   const [name, setName] = useState(loadProfile().name);
+  const [firstRun] = useState(() => !loadProfile().name);
   const [busy, setBusy] = useState(false);
   const [busyMode, setBusyMode] = useState<"ai" | "friend">("ai");
   const [err, setErr] = useState<string | null>(null);
@@ -61,15 +62,16 @@ export function Home() {
 
       <div className="season rise">
         <img className="lock" src="/ui/lock.webp" alt="" />
-        <div className="k">SEASON · SEALED WAVES</div>
-        <div className="t">Nobody sees your cards</div>
+        <div className="k">NEW · FOG OF WAR</div>
+        <div className="t">Hidden hands, secret ambushes</div>
       </div>
 
       <Panel className="rise">
-        <label className="namefield">
+        {/* name once, on the first visit; after that it lives in the profile (tap your name, top left) */}
+        {firstRun ? <label className="namefield">
           <span className="dim small">Your name</span>
           <input value={name} onChange={(e) => { setName(e.target.value); saveProfile({ name: e.target.value.trim().slice(0, 18) }); }} maxLength={18} placeholder="Emperor" autoComplete="nickname" />
-        </label>
+        </label> : null}
         <Btn label="BATTLE" sub="vs AI · 4 waves" size="lg" icon="/ui/play.webp" busy={busy} disabled={!!infoErr} onClick={() => battle("ai")} />
         <div style={{ marginTop: 10 }}>
           <Btn label="BATTLE A FRIEND" sub="send a link" tone="blue" disabled={busy || !!infoErr} onClick={() => battle("friend")} />
@@ -77,7 +79,6 @@ export function Home() {
         {busy && busyMode === "ai" ? <p className="dim small" role="status" style={{ margin: "10px 0 0", textAlign: "center" }}>Creating your match on Sepolia… ~20 s</p> : null}
         {err ? <p className="err" role="alert">{err}</p> : null}
         <button className="linkbtn" onClick={openPrimer}>How to play</button>
-        <p className="note" style={{ fontSize: 11, opacity: 0.7, textAlign: "center", margin: "6px 0 0" }}>This project is not audited, endorsed or operated by Zama. Use at your own risk.</p>
         {infoErr ? <p className="err" role="alert">Relay offline: {infoErr}</p> : null}
         {last && playedMatches().find((m) => m.id === last && !m.result) ? (
           <button className="linkbtn" onClick={() => go(`/m/${last}`)}>Back to battle #{last} →</button>
@@ -129,12 +130,13 @@ export function Home() {
 
       <Panel className="rise">
         <div className="loop4">
-          {[["/ui/lock.webp", "Seal deck"], ["/ui/stamp.webp", "Seal drops"], ["/ui/item-vs.webp", "Wave hits"], ["/ui/item-chest-closed.webp", "Fair chest"]].map(([src, t], k) => (
-            <div key={t} className="lp"><img src={src} alt="" /><b>{t}</b>{k < 3 ? <i aria-hidden>›</i> : null}</div>
+          {[["/ui/lock.webp", "Seal deck"], ["/ui/stamp.webp", "Seal drops"], ["/ui/ambush.webp", "Ambush"], ["/ui/item-vs.webp", "Wave hits"], ["/ui/item-chest-closed.webp", "Fair chest"]].map(([src, t], k) => (
+            <div key={t} className="lp"><img src={src} alt="" /><b>{t}</b>{k < 4 ? <i aria-hidden>›</i> : null}</div>
           ))}
         </div>
         <button className="linkbtn" style={{ marginTop: 8 }} onClick={() => go("/fair")}>Why nobody can cheat →</button>
       </Panel>
+      <p className="disclaimer">This project is not audited, endorsed or operated by Zama. Use at your own risk.</p>
     </div>
   );
 }
