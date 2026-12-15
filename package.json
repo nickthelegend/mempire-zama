@@ -10,7 +10,7 @@
   },
   "scripts": {
     "compile": "pnpm --filter @mempire/contracts compile",
-    "test": "pnpm --filter @mempire/contracts test && pnpm --filter @mempire/sim test",
+    "test": "pnpm --filter @mempire/contracts test && pnpm --filter @mempire/sim test && pnpm --filter @mempire/relay test",
     "relay": "pnpm --filter @mempire/relay start",
     "e2e": "pnpm --filter @mempire/relay e2e",
     "dev:web": "pnpm --filter @mempire/web dev",
