@@ -185,7 +185,7 @@ export function Verify({ id }: { id: string }) {
                 {chain.disputed ? "✗ disputed by the loser: nothing paid"
                   : chain.voided ? "voided by timeout: nothing paid"
                   : chain.phase === 7 ? "in review: the loser can still dispute"
-                  : chain.accepted[0] || chain.accepted[1] ? `✓ signed off by ${[0, 1].filter((s) => chain.accepted[s]).map((s) => seatName(s)).join(" and ")} (own key)`
+                  : chain.accepted[0] || chain.accepted[1] ? `✓ signed off by ${[0, 1].filter((s) => chain.accepted[s]).map((s) => seatName(s) + (chain.seats[s]?.toLowerCase() === ai ? " (key held by the relay)" : " (own key)")).join(" and ")}`
                   : chain.phase >= 5 ? "✓ finalised after the review window" : "—"}
               </span>
             </div>

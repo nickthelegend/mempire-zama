@@ -1,5 +1,5 @@
-// FNV-1a 32-bit over the sim's integer fields. Committed to the ephemeral rollup
-// every 40 ticks; a mismatch between clients voids the match.
+// FNV-1a 32-bit over the sim's integer fields. The final value is the result hash the relay proposes on-chain and every
+// browser re-derives by replaying the revealed waves; a mismatch means the proposed result is disputed.
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 

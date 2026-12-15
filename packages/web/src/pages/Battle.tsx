@@ -988,7 +988,7 @@ function Receipts({ match, info, peek, onPeek, onClose }: { match: Match; info: 
               </a>
             )) : <p className="dim small">No transactions yet.</p>}
           </div>
-          {match.result ? <p className="dim small mono" style={{ overflowWrap: "anywhere" }}>final state hash {match.result.finalHash}</p> : null}
+          {match.result ? <p className="dim small mono" style={{ overflowWrap: "anywhere" }}>final state hash (32-bit FNV-1a over the engine state) 0x{match.result.finalHash.slice(-8)}</p> : null}
           <p className="dim small">Anyone can replay this battle: the seed and every revealed play are on-chain, and the engine is deterministic.</p>
           <div className="peekbox">
             <b>Privacy check</b>
@@ -1026,7 +1026,9 @@ function Review({ match, mySeat, spectator, contract, onSent }: { match: Match; 
   // The final-state hash is a small number padded to 32 bytes: show its tail, which is the part that differs.
   const shortHash = (h: string) => `0x…${h.slice(-8)}`;
   const whoSigned = (seats: number[]) =>
-    seats.length === 1 && !spectator && seats[0] === mySeat ? "You signed it off from your own key" : `${seats.map(nameOf).join(" and ")} signed it off from their own key${seats.length > 1 ? "s" : ""}`;
+    seats.length === 1 && !spectator && seats[0] === mySeat ? "You signed it off from your own key" : seats.every((i) => match.seats[i]?.bot)
+      ? `${seats.map(nameOf).join(" and ")} signed it off (its key is held by the relay)`
+      : `${seats.map(nameOf).join(" and ")} signed it off from their own key${seats.length > 1 ? "s" : ""}`;
   const [step, setStep] = useState<{ busy?: string; err?: string; hash?: Hex }>({});
   const sent = useRef(false);
   const send = useCallback(async (fn: "accept" | "dispute") => {

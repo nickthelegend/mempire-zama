@@ -468,7 +468,7 @@ details.why p { margin: 0; line-height: 1.5; }
 .strip .fx { position: absolute; left: 50%; transform: translateX(-50%) rotate(-6deg); top: 18px; font: 400 9px var(--display); padding: 2px 5px; border-radius: 6px; white-space: nowrap; letter-spacing: 0.03em; animation: pop 0.4s var(--spring) both 0.5s; }
 .strip .fx-amb { background: #e8304f; color: #fff; box-shadow: 0 2px 0 #7d1023; }
 .strip .fx-surge { top: auto; bottom: 16px; background: linear-gradient(180deg, #ffe08a, #f7a928); color: var(--ink); box-shadow: 0 2px 0 #9a5d00; transform: translateX(-50%) rotate(4deg); }
-.strip figure.ambushed .fx-surge { bottom: 16px; }
+.strip figure.ambushed .fx-surge { bottom: auto; }
 .strip-fx { margin: 6px 0 0; font-size: 12px; color: var(--dim); }
 .strip-fx.good { color: var(--teal); }
 .strip-fx.bad { color: #ff8fa3; }
@@ -484,7 +484,8 @@ details.why p { margin: 0; line-height: 1.5; }
 /* inside the card frame, so two tagged cards side by side never overlap each other or the "You" label */
 .strip .fx { top: 34%; left: 2px; right: 2px; transform: rotate(-4deg); font-size: 9px; padding: 2px 0; text-align: center; letter-spacing: 0; }
 .strip .fx img { display: none; }
-.strip .fx-surge { top: auto; bottom: 26px; left: 2px; right: 2px; transform: rotate(3deg); }
+/* surge sits on the card top so it never covers the lane label below the card */
+.strip .fx-surge { top: 2px; bottom: auto; left: 2px; right: 2px; transform: rotate(3deg); }
 .strip figure { width: 62px; }
 .strip .card .foot { font-size: 9.5px; letter-spacing: -0.01em; }
 .strip figcaption { white-space: normal; line-height: 1.1; font-size: 10px; min-height: 22px; }
