@@ -17,7 +17,8 @@ import { go, loadInfo } from "../lib/hooks.ts";
 import { ARCHETYPE_COST, CHEST_RARITY, RARITY_TIER, ROSTER, STARTER_DECK } from "../lib/roster.ts";
 import { deadline as mkDeadline, playByte, signCoach } from "../lib/sign.ts";
 import { dealtOnChain, sendMove } from "../lib/tx.ts";
-import { buzz, music, sfx } from "../lib/sfx.ts";
+import { buzz, music, preloadSfx, sfx, tone } from "../lib/sfx.ts";
+import { vfx } from "../three/vfx.ts";
 import { MuteButton } from "../App.tsx";
 import { BattleScene, setViewInsets, type SpotRing } from "../three/BattleScene.tsx";
 import {
@@ -124,6 +125,14 @@ export function Battle({ id }: { id: string }) {
     if ((first || firstPhase.current === "over") && rep.state.tick < target) rep.stepTo(target);
     if (useBattleArena.getState().sim !== rep.state) useBattleArena.setState({ sim: rep.state });
   }, [rep, match, target]);
+  // A beat before each wave plays (REVEAL!), and a stamp for every crown: the two big moments of a wave.
+  const holdUntil = useRef(0);
+  const [stamp, setStamp] = useState<{ text: string; tone: "gold" | "red" | "mint"; key: number } | null>(null);
+  const showStamp = useCallback((text: string, tone: "gold" | "red" | "mint", ms = 1100) => {
+    const key = Date.now();
+    setStamp({ text, tone, key });
+    setTimeout(() => setStamp((s) => (s?.key === key ? null : s)), ms);
+  }, []);
   useEffect(() => {
     if (!rep) return;
     let raf = 0;
@@ -134,18 +143,25 @@ export function Battle({ id }: { id: string }) {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       const s = rep.state;
-      if (s.tick < target && s.phase !== "ended") {
+      if (s.tick < target && s.phase !== "ended" && now >= holdUntil.current) {
         acc += dt * PLAY_TPS;
         const steps = Math.floor(acc);
         acc -= steps;
         if (steps > 0) {
           const towers = s.towers.map((t) => t.hp > 0);
           const units = s.units.length;
+          const before = crownsOf(s);
           rep.stepTo(Math.min(target, s.tick + steps));
           if (useBattleArena.getState().sim !== rep.state) useBattleArena.setState({ sim: rep.state });
           if (rep.state.towers.some((t, i) => towers[i] && t.hp <= 0)) {
             sfx("tower", 0.8);
             buzz([40, 30, 80]);
+            const after = crownsOf(rep.state);
+            vfx.kick(0.5);
+            if (after[mySeat] > before[mySeat]) {
+              tone("crown", 0.55);
+              showStamp("+1 CROWN", "gold", 1300);
+            } else if (after[1 - mySeat] > before[1 - mySeat]) showStamp("TOWER LOST", "red", 1300);
           } else if (rep.state.units.length > units) sfx("deploy", 0.35);
         }
       } else acc = 0;
@@ -162,8 +178,9 @@ export function Battle({ id }: { id: string }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [rep, target]);
+  }, [rep, target, mySeat, showStamp]);
   useEffect(() => {
+    preloadSfx();
     music(true);
     return () => music(false);
   }, []);
@@ -258,6 +275,14 @@ export function Battle({ id }: { id: string }) {
   const spent = picks.reduce((a, p) => a + (hand ? costOf(hand.cards[p.slot]) : 0), 0);
   const mySealed = !!match && match.sealed[mySeat];
   const timeUp = !!match?.deadline && now > match.deadline;
+  const secsLeft = match?.phase === "sealing" && match.deadline ? Math.max(0, Math.ceil((match.deadline - now) / 1000)) : null;
+  // The last ten seconds tick, the last three tick louder (only while you still have a move to make).
+  const lastTick = useRef<number | null>(null);
+  useEffect(() => {
+    if (secsLeft === null || secsLeft > 10 || secsLeft === lastTick.current) return;
+    lastTick.current = secsLeft;
+    if (secsLeft > 0 && match && !match.sealed[mySeat] && seat >= 0) tone(secsLeft <= 3 ? "tickHot" : "tick", 0.45);
+  }, [secsLeft]); // eslint-disable-line react-hooks/exhaustive-deps
   // When this wave's wait began (your seal), for the "usually ~30s" counter.
   const [waitStart, setWaitStart] = useState<number | null>(null);
   useEffect(() => {
@@ -323,6 +348,14 @@ export function Battle({ id }: { id: string }) {
   const spots: SpotRing[] = useMemo(() => {
     const out: SpotRing[] = [];
     if (!hand) return out;
+    if (sel === null && canPick && picks.length < 2) {
+      // Before a card is picked, show where cards can go (faint), so the board says "drop here" on its own.
+      for (let s = 0; s < SPOTS; s++) {
+        if (picks.some((pk) => pk.spot === s && ROSTER[hand.cards[pk.slot]].archetype !== SPELL)) continue;
+        const p = spotToXY(mySeat, 0, s);
+        out.push({ x: p.x / FP, z: p.y / FP, color: "#7cffb2", dim: true });
+      }
+    }
     if (sel !== null) {
       const arch = ROSTER[hand.cards[sel]].archetype;
       for (let s = 0; s < SPOTS; s++) {
@@ -344,7 +377,7 @@ export function Battle({ id }: { id: string }) {
       }
     }
     return out;
-  }, [hand, sel, picks, mySeat, trap, traps, match?.wave, match?.phase, match?.sealed]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hand, sel, picks, mySeat, trap, traps, canPick, match?.wave, match?.phase, match?.sealed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── the reveal card strip when a new wave lands ──────────────────────────────────────────────────────────────────
   const [strip, setStrip] = useState<number | null>(null);
@@ -353,7 +386,9 @@ export function Battle({ id }: { id: string }) {
     if (!match) return;
     if (prevRevealed.current !== null && revealed > prevRevealed.current) {
       setStrip(revealed - 1);
-      sfx("reward", 0.5);
+      holdUntil.current = performance.now() + 1100;
+      tone("reveal", 0.5);
+      showStamp(`WAVE ${revealed} REVEALED`, "mint", 1100);
     }
     prevRevealed.current = revealed;
   }, [revealed, match]);
@@ -593,6 +628,8 @@ export function Battle({ id }: { id: string }) {
         {taunt && strip === null && !["settling", "chest", "over"].includes(match.phase) ? <p className="bubble" key={taunt.text}>{taunt.text}</p> : null}
         {sel !== null && hand && !tut ? (
           <div className="hint">Tap a glowing spot to drop <b>${ROSTER[hand.cards[sel]].ticker}</b></div>
+        ) : sel === null && canPick && picks.length === 0 && match.wave === 0 && !tut ? (
+          <div className="hint">Pick a card, then a glowing spot</div>
         ) : null}
         {strip !== null && match.waves[strip] ? <RevealStrip wave={match.waves[strip]} index={strip} mySeat={mySeat} foe={foe?.name ?? "Them"} myTrap={traps[strip]} /> : null}
         {!view.playing && !spectator && ((match.phase === "sealing" && mySealed) || match.phase === "revealing") ? (
@@ -604,6 +641,7 @@ export function Battle({ id }: { id: string }) {
           </div>
         ) : null}
         {toast ? <div className="btoast" role="status">{toast}</div> : null}
+        {stamp ? <div className={`bstamp ${stamp.tone}`} key={stamp.key} aria-live="polite">{stamp.text}</div> : null}
         {bubbles.map((b) => (
           <img key={b.key} className={`emobubble ${b.seat === mySeat ? "mine" : "theirs"}`} src={`/ui/${b.emote}.webp`} alt={b.emote} />
         ))}
@@ -717,7 +755,7 @@ export function Battle({ id }: { id: string }) {
                     onClick={() => (longPressed.current ? undefined : choose(slot))}
                     disabled={card === null} aria-label={card !== null ? `${ROSTER[card].ticker}, costs ${costOf(card)}` : "sealed card"}>
                     <Card id={card} hidden={card === null} />
-                    {pk >= 0 && hand ? <span className="pk">{pk === 0 ? "A" : "B"} · {spotName(hand.cards[slot], picks[pk].spot, mySeat)}</span> : null}
+                    {pk >= 0 && hand ? <span className="pk">{spotName(hand.cards[slot], picks[pk].spot, mySeat)}</span> : null}
                   </button>
                 );
               })}
@@ -744,14 +782,14 @@ export function Battle({ id }: { id: string }) {
                     }}>{seenFrom(mySeat, LANE_LABEL[l])}</button>
                 ))}
               </div>
-              <div className="sealbox">
+              <div className={`sealbox ${!mySealed && secsLeft !== null && secsLeft <= 10 && canPick ? "urgent" : ""}`}>
                 {mySealed ? (
                   <div className="sealed-msg"><img src="/ui/stamp.webp" alt="" /> {match.sealed[1 - mySeat] ? "Revealing…" : "Sealed"}</div>
                 ) : (
                   <Btn
                     label={picks.length ? `SEAL ${picks.length}` : "PASS"}
                     tone={picks.length ? "gold" : "ghost"}
-                    sub={timeUp ? "time's up" : sealing?.step === "sending" ? "sending…" : hand && hand.wave === match.wave ? (match.deadline ? `${Math.max(0, Math.ceil((match.deadline - now) / 1000))}s left` : "hidden from them") : handErr ? "tap to retry" : "dealing…"}
+                    sub={timeUp ? "time's up" : sealing?.step === "sending" ? "sending…" : hand && hand.wave === match.wave ? (secsLeft !== null ? `${Math.floor(secsLeft / 60)}:${String(secsLeft % 60).padStart(2, "0")} left` : "hidden from them") : handErr ? "tap to retry" : "dealing…"}
                     busy={sealing?.busy}
                     disabled={handErr ? false : !canPick}
                     onClick={handErr && !hand ? () => setHandTry((n) => n + 1) : seal}

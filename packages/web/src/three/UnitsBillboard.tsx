@@ -1,3 +1,4 @@
+import { tone } from '../lib/sfx';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
@@ -89,6 +90,8 @@ interface LiveUnit {
   bar: THREE.Group;
   barFill: THREE.Mesh;
   barFillMat: THREE.MeshBasicMaterial;
+  /** The bar's frame: dark normally, orange when ambushed, gold when surged (the fill keeps the team colour). */
+  troughMat: THREE.MeshBasicMaterial;
   barWidth: number;
   hpShown: number;
   height: number;
@@ -163,6 +166,7 @@ function disposeUnit(lu: LiveUnit): void {
   lu.shadowMat.dispose();
   (lu.ring.material as THREE.Material).dispose();
   lu.barFillMat.dispose();
+  lu.troughMat.dispose();
   lu.anim.frames?.dispose();
   ((lu.bar.children[0] as THREE.Mesh).material as THREE.Material).dispose();
 }
@@ -306,12 +310,13 @@ export function UnitsBillboard() {
     // Sized off the unit so a tank's bar reads heavier than a swarm unit's.
     const barWidth = h * 0.52;
     const bar = new THREE.Group();
-    const trough = new THREE.Mesh(barGeo, new THREE.MeshBasicMaterial({
+    const troughMat = new THREE.MeshBasicMaterial({
       color: '#12161d', transparent: true, opacity: 0.72, depthWrite: false,
-      depthTest: false,
-    }));
-    trough.scale.set(barWidth, 0.17, 1);
-    trough.position.x = -barWidth / 2;
+      depthTest: false, toneMapped: false,
+    });
+    const trough = new THREE.Mesh(barGeo, troughMat);
+    trough.scale.set(barWidth + 0.1, 0.22, 1);
+    trough.position.x = -(barWidth + 0.1) / 2;
     const barFillMat = new THREE.MeshBasicMaterial({
       color: hex, transparent: true, opacity: 1, depthWrite: false, depthTest: false,
       toneMapped: false,
@@ -331,7 +336,7 @@ export function UnitsBillboard() {
 
     return {
       group, sprite, mat, shadow, shadowMat, ring, ringDone: false,
-      bar, barFill, barFillMat, barWidth, hpShown: 1,
+      bar, barFill, barFillMat, troughMat, barWidth, hpShown: 1,
       height: h, archetype: u.archetype,
       lastHp: u.hp, spawning: 0, hitFlash: 0, dying: 0,
       phase: 0, strideDist: 0, speed: 0,
@@ -341,7 +346,8 @@ export function UnitsBillboard() {
     };
   };
 
-  useFrame((_state, dtRaw) => {
+  useFrame((state, dtRaw) => {
+    const t = state.clock.elapsedTime;
     const store = useMatch.getState();
     const sim: SimState | null = store.sim;
     if (!sim || !root.current) return;
@@ -515,6 +521,7 @@ export function UnitsBillboard() {
 
       if (u.hp < lu.lastHp) {
         lu.hitFlash = HIT_FLASH;
+        tone("hit", 0.35);
         // Knocked back along the incoming blow. The attacker is almost always
         // whatever this unit is facing, so recoiling away from its own aim is
         // both cheap and right nearly every time.
@@ -645,7 +652,11 @@ export function UnitsBillboard() {
       lu.barFill.scale.x = lu.barWidth * lu.hpShown;
       // Fades toward danger as it empties, so a nearly-dead unit is legible at
       // a glance without reading the bar's length.
-      lu.barFillMat.color.set(lu.hpShown < 0.3 ? '#ff4d4d' : fog === 'surged' ? '#ffd04a' : fog === 'ambushed' ? '#ff8a3c' : lu.hex);
+      // The fill always keeps the team colour (red only ever means "enemy"); fog of war shows on the frame instead.
+      lu.barFillMat.color.set(lu.hex);
+      lu.barFillMat.opacity = lu.hpShown < 0.3 ? 0.65 + 0.35 * Math.abs(Math.sin(t * 9)) : 1;
+      lu.troughMat.color.set(fog === 'surged' ? '#ffd04a' : fog === 'ambushed' ? '#ff8a3c' : '#12161d');
+      lu.troughMat.opacity = fog ? 0.95 : 0.72;
       lu.bar.position.y = h * 1.02 * pop + drop + bob * 0.1;
 
       lu.shadow.scale.setScalar(pop * (0.9 + bob * 0.16));
@@ -666,6 +677,7 @@ export function UnitsBillboard() {
     for (const [id, lu] of live.current) {
       if (seen.has(id)) continue;
       const first = lu.dying === 0;
+      if (first) tone("death", 0.4);
       lu.dying += dt;
       const t = Math.min(1, lu.dying / DEATH_TIME);
       if (first) {

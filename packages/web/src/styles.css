@@ -638,3 +638,28 @@ details.why p { margin: 0; line-height: 1.5; }
 
 /* ✕ armed: second tap leaves */
 .bhud .round.armed { background: #ff3b5c; border-color: #ffd0d8; color: #fff; }
+
+/* ── Judge round 2: readability ─────────────────────────────── */
+/* the chosen trap must read as chosen (beats the .battle .ambush button tint) */
+.battle .ambush button.on { background: linear-gradient(180deg, #ff6b86, #d92f55); border-color: #ffd0d8; color: #fff; box-shadow: 0 0 0 3px rgba(255, 92, 122, 0.35), 0 4px 0 #8f1531; transform: translateY(-1px); }
+.ambush-cap { font-size: 11px; top: -2px; }
+.battle .ambush { padding-top: 15px; }
+.battle .sealbox { padding-top: 15px; }
+/* drop label: two short lines, never clipped */
+.handcard .pk { font-size: 11px; line-height: 1.1; white-space: normal; overflow: visible; text-overflow: clip; text-transform: capitalize; }
+/* taunt: solid bubble under the opponent chip, out of the way of the king tower */
+.battle .bubble { top: calc(var(--free-top) - 6px); left: 64px; max-width: 58%; background: #fff; color: #1b1240; border-radius: 2px 12px 12px 12px; animation: pop 0.4s var(--spring) both, fadeAway 0.4s ease 3.5s forwards; }
+/* last ten seconds: the timer goes red and pulses */
+.sealbox.urgent .btn small, .sealbox.urgent .btn .sub { color: #ff6b86 !important; font-weight: 900; }
+.sealbox.urgent .btn { animation: urgent 0.5s ease-in-out infinite alternate; }
+@keyframes urgent { to { transform: scale(1.06); } }
+/* REVEAL! / +1 CROWN stamp over the arena */
+.bstamp { position: absolute; left: 50%; top: 38%; z-index: 30; transform: translate(-50%, -50%) rotate(-4deg); pointer-events: none;
+  font-family: var(--display); font-size: 34px; letter-spacing: 0.04em; white-space: nowrap; padding: 6px 18px; border-radius: 14px;
+  border: 3px solid currentColor; background: rgba(9, 6, 32, 0.82); box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  animation: stampIn 0.35s cubic-bezier(.2,1.6,.4,1) both, fadeAway 0.3s ease 0.8s forwards; }
+.bstamp.gold { color: #f7c948; text-shadow: 0 0 18px rgba(247, 201, 72, 0.7); }
+.bstamp.red { color: #ff5c7a; }
+.bstamp.mint { color: #7cffb2; text-shadow: 0 0 18px rgba(124, 255, 178, 0.6); }
+@keyframes stampIn { from { transform: translate(-50%, -50%) rotate(-4deg) scale(2.2); opacity: 0; } to { transform: translate(-50%, -50%) rotate(-4deg) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bstamp, .sealbox.urgent .btn { animation: none; } }

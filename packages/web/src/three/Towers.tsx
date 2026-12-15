@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { PALETTE } from '../lib/palette';
 import { look } from './skin';
@@ -26,6 +26,33 @@ export function TowerMesh({ index }: { index: number }) {
   const barGroup = useRef<THREE.Group>(null);
   const barFill = useRef<THREE.Mesh>(null);
   const barMat = useRef<THREE.MeshBasicMaterial>(null);
+  const hpTex = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const ctx = c.getContext('2d')!;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    let shown = -1;
+    return {
+      tex,
+      set(hp: number) {
+        if (hp === shown) return;
+        shown = hp;
+        ctx.clearRect(0, 0, 256, 64);
+        ctx.font = '44px "Lilita One", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 9;
+        ctx.strokeStyle = '#120a2a';
+        ctx.strokeText(String(hp), 128, 34);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(String(hp), 128, 34);
+        tex.needsUpdate = true;
+      },
+    };
+  }, []);
+  useEffect(() => () => hpTex.tex.dispose(), [hpTex]);
   const turret = useRef<THREE.Group>(null);
   const lastHp = useRef(Infinity);
   const shake = useRef(0);
@@ -75,7 +102,11 @@ export function TowerMesh({ index }: { index: number }) {
       if (turret.current) turret.current.visible = true;
     }
     group.current.visible = true;
-    if (barFill.current) barFill.current.scale.x = Math.max(0.001, pct);
+    if (barFill.current) {
+      barFill.current.scale.x = Math.max(0.001, pct);
+      barFill.current.position.x = -0.95 * (1 - pct); // drains from the right, anchored left
+    }
+    hpTex.set(Math.ceil(t.hp));
     if (barMat.current) {
       // green while healthy, red when hurt — gold is money, never damage
       barMat.current.color.set(
@@ -208,20 +239,25 @@ export function TowerMesh({ index }: { index: number }) {
       {/* HP bar with a crown, billboarded */}
       <group ref={barGroup} position={[0, top + (isKing ? 1.35 : 1.15), 0]}>
         <mesh>
-          <planeGeometry args={[2.0, 0.32]} />
+          <planeGeometry args={[2.0, 0.44]} />
           <meshBasicMaterial color="#1a1f2e" />
         </mesh>
         <mesh position={[0, 0, 0.01]}>
-          <planeGeometry args={[1.9, 0.22]} />
+          <planeGeometry args={[1.9, 0.32]} />
           <meshBasicMaterial color="#0d1120" />
         </mesh>
         <mesh ref={barFill} position={[0, 0, 0.02]}>
-          <planeGeometry args={[1.9, 0.22]} />
+          <planeGeometry args={[1.9, 0.32]} />
           <meshBasicMaterial ref={barMat} color="#4fd14f" />
         </mesh>
-        <mesh position={[-1.06, 0, 0.02]}>
-          <circleGeometry args={[0.19, 14]} />
+        <mesh position={[-1.06, 0, 0.03]}>
+          <circleGeometry args={[0.24, 14]} />
           <meshBasicMaterial color={trim} />
+        </mesh>
+        {/* hit points, written on the bar the way card battlers do */}
+        <mesh position={[0.05, 0, 0.04]}>
+          <planeGeometry args={[1.5, 0.375]} />
+          <meshBasicMaterial map={hpTex.tex} transparent depthWrite={false} toneMapped={false} />
         </mesh>
       </group>
     </group>

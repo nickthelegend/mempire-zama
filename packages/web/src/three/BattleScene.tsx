@@ -464,7 +464,7 @@ function useKickCanvasMeasure(el: React.RefObject<HTMLDivElement | null>): void 
  * the native arena (mobile/src/arena/NativeArena.tsx, which mounts it in a
  * @react-three/fiber/native Canvas). One scene, two hosts.
  */
-export type SpotRing = { x: number; z: number; color: string; strong?: boolean };
+export type SpotRing = { x: number; z: number; color: string; strong?: boolean; dim?: boolean };
 
 /** Sealed Waves drop spots: glowing rings on the field, pulsing when picked. */
 function SpotRings({ spots }: { spots: SpotRing[] }) {
@@ -486,10 +486,10 @@ function SpotRings({ spots }: { spots: SpotRing[] }) {
       {spots.map((p, i) => (
         <group key={i} position={[p.x, 0.08, p.z]} rotation={[-Math.PI / 2, 0, 0]}>
           <mesh geometry={ring} renderOrder={901}>
-            <meshBasicMaterial color={p.color} transparent opacity={p.strong ? 1 : 0.95} depthWrite={false} depthTest={false} toneMapped={false} />
+            <meshBasicMaterial color={p.color} transparent opacity={p.strong ? 1 : p.dim ? 0.38 : 0.95} depthWrite={false} depthTest={false} toneMapped={false} />
           </mesh>
           <mesh geometry={disc} renderOrder={900}>
-            <meshBasicMaterial color={p.color} transparent opacity={p.strong ? 0.5 : 0.4} depthWrite={false} depthTest={false} toneMapped={false} />
+            <meshBasicMaterial color={p.color} transparent opacity={p.strong ? 0.5 : p.dim ? 0.12 : 0.4} depthWrite={false} depthTest={false} toneMapped={false} />
           </mesh>
         </group>
       ))}
