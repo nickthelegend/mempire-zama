@@ -466,7 +466,12 @@ export function Battle({ id }: { id: string }) {
   }, [showResult]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (fatal) return <Fail text={`Relay offline: ${fatal}`} />;
-  if (!match) return pollErr ? <Fail text={pollErr} onRetry={pollRetry} /> : <Loading text="Opening the arena…" />;
+  if (!match) return pollErr ? <Fail text={pollErr} onRetry={pollRetry} /> : (
+    <div className="arena-load">
+      <img src="/ui/vs-splash.webp" alt="" />
+      <p><span className="spin" /> Opening the arena…</p>
+    </div>
+  );
 
   if (match.phase === "lobby") {
     const host = match.seats[0];
@@ -679,11 +684,13 @@ export function Battle({ id }: { id: string }) {
       </footer>
 
       {vs ? (
-        <div className="vsintro" onClick={() => setVs(false)}>
-          <div className="vs-side me"><img src="/ui/cheer.webp" alt="" /><b className="display">{match.seats[mySeat]?.name ?? "You"}</b></div>
-          <img className="vs-mark" src="/ui/item-vs.webp" alt="versus" />
-          <div className="vs-side foe2"><img src="/ui/wave.webp" alt="" /><b className="display">{foe?.name ?? "Opponent"}</b></div>
-          <p className="vs-sub">Both decks sealed with Zama FHE · 4 waves</p>
+        <div className="vsintro splash" onClick={() => setVs(false)}>
+          <img className="vs-bg" src="/ui/vs-splash.webp" alt="" />
+          <div className="vs-names">
+            <b className="display me">{match.seats[mySeat]?.name ?? "You"}</b>
+            <b className="display foe2">{foe?.name ?? "Opponent"}</b>
+          </div>
+          <p className="vs-sub">Both decks sealed with Zama FHE · 4 waves · secret ambushes</p>
         </div>
       ) : null}
       {info2 !== null ? <CardSheet id={info2} onClose={() => setInfo2(null)} /> : null}
@@ -904,9 +911,6 @@ function Result({ match, mySeat, spectator, foe, onReceipts }: { match: Match; m
   );
 }
 
-function Loading({ text }: { text: string }) {
-  return <div className="center"><span className="spin" /><p className="dim">{text}</p></div>;
-}
 function Fail({ text, onRetry }: { text: string; onRetry?: () => void }) {
   return (
     <div className="center">

@@ -493,3 +493,19 @@ details.why p { margin: 0; line-height: 1.5; }
 .whosees td.y { color: #6dffa8; font-weight: 900; }
 .whosees td.a { color: var(--gold-hi); font-size: 11px; font-weight: 800; }
 .ambush.off { visibility: hidden; }
+
+/* VS splash (ChatGPT clay art) behind the arena loading and the versus intro */
+.arena-load { position: relative; height: 100%; min-height: 100dvh; overflow: hidden; background: #0a0628; }
+.arena-load img, .vsintro.splash .vs-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.arena-load img { animation: vsZoom 6s ease-out both; }
+.arena-load p { position: absolute; left: 0; right: 0; bottom: 9%; margin: 0; display: flex; gap: 10px; justify-content: center; align-items: center; font-weight: 800; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.7); }
+.vsintro.splash { display: block; padding: 0; background: #0a0628; }
+.vsintro.splash .vs-bg { animation: vsZoom 1.4s var(--spring) both; }
+.vsintro.splash::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,6,40,0) 55%, rgba(10,6,40,0.85) 88%); pointer-events: none; }
+.vs-names { position: absolute; z-index: 1; left: 0; right: 0; bottom: 15%; display: flex; justify-content: space-between; gap: 12px; padding: 0 20px; }
+.vs-names b { font-size: 26px; text-shadow: 0 3px 0 rgba(0,0,0,0.5); max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-names .me { color: #8fd0ff; animation: slideL 0.6s var(--spring) 0.2s both; }
+.vs-names .foe2 { color: #ff9fb2; text-align: right; animation: slideR 0.6s var(--spring) 0.35s both; }
+.vsintro.splash .vs-sub { position: absolute; z-index: 1; left: 16px; right: 16px; bottom: 7%; margin: 0; }
+@keyframes vsZoom { from { transform: scale(1.12); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .arena-load img, .vsintro.splash .vs-bg, .vs-names b { animation: none; } }
