@@ -472,3 +472,7 @@ details.why p { margin: 0; line-height: 1.5; }
 .strip-fx.bad { color: #ff8fa3; }
 .strip-fx.surge { color: var(--gold-hi); }
 @media (prefers-reduced-motion: reduce) { .strip .fx { animation: none; } .ambush button { transition: none; } }
+.ambush-l img { width: 26px; height: 26px; margin: -4px 0; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.4)); }
+.strip .fx img { width: 14px; height: 14px; vertical-align: -3px; margin-right: 1px; }
+.strip-fx img { width: 18px; height: 18px; vertical-align: -4px; }
+.trayfoot .ico { width: 18px; height: 18px; vertical-align: -4px; }

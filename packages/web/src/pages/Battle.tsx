@@ -614,7 +614,7 @@ export function Battle({ id }: { id: string }) {
             </div>
             {!mySealed ? (
               <div className="ambush" role="radiogroup" aria-label="Ambush an enemy lane">
-                <span className="ambush-l"><i aria-hidden="true">🪤</i> AMBUSH <small>secret</small></span>
+                <span className="ambush-l"><img src="/ui/ambush.webp" alt="" width="26" height="26" /> AMBUSH <small>secret</small></span>
                 {[0, 2, 1].map((l) => (
                   <button key={l} role="radio" aria-checked={trap === l} className={trap === l ? "on" : ""} disabled={!canPick}
                     onClick={() => {
@@ -663,7 +663,7 @@ export function Battle({ id }: { id: string }) {
           </div>
         ) : null}
         <div className="trayfoot">
-          <button className="linkbtn" onClick={tryPeek} disabled={peek?.busy || match.phase === "deck"}>{peek?.busy ? "Asking the KMS…" : "👀 Try to peek at their hand"}</button>
+          <button className="linkbtn" onClick={tryPeek} disabled={peek?.busy || match.phase === "deck"}>{peek?.busy ? "Asking the KMS…" : <><img src="/ui/nopeek.webp" alt="" className="ico" /> Try to peek at their hand</>}</button>
           <button className="linkbtn" onClick={() => setReceipts(true)}>🧾 {match.txs.length} txs</button>
         </div>
         {peek?.text ? <p className={peek.ok ? "err" : "note"}>{peek.text}</p> : null}
@@ -695,8 +695,8 @@ function RevealStrip({ wave, index, mySeat, foe, myTrap }: { wave: { cards: numb
   const fig = (p: { card: number; spot: number }, i: number, delay: number) => (
     <figure key={i} style={{ animationDelay: `${delay + i * 0.12}s` }} className={p.spot & AMBUSHED_BIT ? "ambushed" : ""}>
       <Card id={p.card} />
-      {p.spot & AMBUSHED_BIT ? <span className="fx fx-amb">AMBUSHED</span> : null}
-      {p.spot & SURGED_BIT ? <span className="fx fx-surge">⚡ SURGE</span> : null}
+      {p.spot & AMBUSHED_BIT ? <span className="fx fx-amb"><img src="/ui/ambush-hit.webp" alt="" /> AMBUSHED</span> : null}
+      {p.spot & SURGED_BIT ? <span className="fx fx-surge"><img src="/ui/surge.webp" alt="" /> SURGE</span> : null}
       <figcaption>{spotName(p.card, p.spot)}</figcaption>
     </figure>
   );
@@ -722,7 +722,7 @@ function RevealStrip({ wave, index, mySeat, foe, myTrap }: { wave: { cards: numb
         </div>
       </div>
       {line ? <p className={`strip-fx ${caught.length ? "good" : hitMe.length ? "bad" : ""}`}>{line}</p> : null}
-      {surged(mySeat) || surged((1 - mySeat) as 0 | 1) ? <p className="strip-fx surge">⚡ FHE-random surge: +35% HP and spell damage this wave</p> : null}
+      {surged(mySeat) || surged((1 - mySeat) as 0 | 1) ? <p className="strip-fx surge"><img src="/ui/surge.webp" alt="" /> FHE-random surge: +35% HP and spell damage this wave</p> : null}
     </div>
   );
 }
