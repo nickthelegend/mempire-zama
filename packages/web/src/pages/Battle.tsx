@@ -455,6 +455,7 @@ export function Battle({ id }: { id: string }) {
             : { busy: false, ok: false, text: `Couldn't reach the Zama KMS (${r.code}): ${r.message.slice(0, 120)}. Try again.` },
       );
       sfx(r.ok ? "reward" : "error", 0.5);
+      setTimeout(() => document.querySelector(".peekbox > p:last-child")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
     } catch (e) {
       setPeek({ busy: false, ok: false, text: (e as Error).message });
     }
@@ -992,7 +993,7 @@ function Receipts({ match, info, peek, onPeek, onClose }: { match: Match; info: 
           <div className="peekbox">
             <b>Privacy check</b>
             <p className="dim small">Ask the Zama KMS for the opponent's hand with your own key. It must refuse.</p>
-            <button className="linkbtn" onClick={onPeek} disabled={peek?.busy || match.phase === "deck"}>{peek?.busy ? "Asking the KMS…" : <><img src="/ui/nopeek.webp" alt="" className="ico" /> Try to peek at their hand</>}</button>
+            <button className="linkbtn" onClick={onPeek} disabled={peek?.busy || match.phase === "deck"}><img src="/ui/nopeek.webp" alt="" className="ico" width={40} height={40} /> {peek?.busy ? "Asking the KMS…" : "Try to peek at their hand"}</button>
             {peek?.text ? <p className={peek.ok ? "err" : "note"}>{peek.text}</p> : null}
           </div>
           <Btn label="REPLAY + VERIFY FROM CHAIN" tone="blue" size="sm" onClick={() => go(`/verify/${match.matchId ?? match.id}`)} />

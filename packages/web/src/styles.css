@@ -689,3 +689,6 @@ details.why p { margin: 0; line-height: 1.5; }
 .battle .strip .card .foot { font-size: 9px; padding: 6px 1px 2px; text-align: center; text-overflow: clip; letter-spacing: -0.02em; }
 .battle .strip .fx { font-size: 8px; letter-spacing: -0.01em; }
 .battle .strip-fx { font-size: 12px; }
+
+/* privacy check: a fixed-size icon, so the box keeps its height while the KMS answers */
+.peekbox .linkbtn .ico { width: 40px; height: 40px; vertical-align: middle; margin-right: 6px; }
