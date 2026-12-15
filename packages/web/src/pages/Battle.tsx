@@ -892,8 +892,9 @@ export function Battle({ id }: { id: string }) {
         </div>
       ) : null}
       {info2 !== null ? <CardSheet id={info2} onClose={() => setInfo2(null)} /> : null}
-      {receipts ? <Receipts match={match} info={info} peek={peek} onPeek={tryPeek} onClose={() => setReceipts(false)} /> : null}
       {showResult && match.result ? <Result match={match} mySeat={mySeat} spectator={seat < 0} foe={foe?.name ?? "Them"} contract={info?.contract} onSent={setMatch} onReceipts={() => setReceipts(true)} /> : null}
+      {/* after the result card, so the receipts sheet opens on top of it */}
+      {receipts ? <Receipts match={match} info={info} peek={peek} onPeek={tryPeek} onClose={() => setReceipts(false)} /> : null}
     </div>
   );
 }

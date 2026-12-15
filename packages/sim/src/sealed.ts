@@ -69,7 +69,7 @@ const SPELL_SPOTS: [number, number][] = [
   [14.5, 29.5], // 7 right back
 ];
 export const UNIT_SPOT_NAMES = ['left back', 'left mid', 'left bridge', 'right back', 'right mid', 'right bridge', 'centre back', 'centre front'] as const;
-export const SPELL_SPOT_NAMES = ['left princess', 'right princess', 'king', 'left bridge', 'right bridge', 'centre', 'left back', 'right back'] as const;
+export const SPELL_SPOT_NAMES = ['left tower', 'right tower', 'king', 'left bridge', 'right bridge', 'centre', 'left back', 'right back'] as const;
 
 /** Where a play lands, in fixed-point tiles. Spots are taken mod 8. */
 export function spotToXY(seat: Seat, archetype: number, spot: number): { x: number; y: number } {
