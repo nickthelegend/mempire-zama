@@ -37,7 +37,7 @@ const INK = '#10203f';
  * Everything is memoised and disposed on unmount; this subtree rebuilds on
  * every match start.
  */
-export function Arena({ placing }: { placing: boolean }) {
+export function Arena({ placing, seat = 0 }: { placing: boolean; seat?: 0 | 1 }) {
   const sk = look();
   const GOLD = sk.trim;
   const grass = useMemo(grassTexture, []);
@@ -256,21 +256,30 @@ export function Arena({ placing }: { placing: boolean }) {
         <meshStandardMaterial color={GOLD} roughness={0.3} metalness={0.7} />
       </Spheres>
 
-      {/* ── own-half highlight while a card is held ────────────────── */}
-      {placing && (
-        <>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[W / 2, 0.05, RT / 2]}>
-            <planeGeometry args={[W, RT]} />
-            <meshBasicMaterial ref={placeRef} color="#bfe9ff" transparent opacity={0.12} depthWrite={false} />
-          </mesh>
-          {/* The boundary of what is allowed, stated as a line. A wash alone
-              leaves the player guessing where the legal area stops. */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[W / 2, 0.055, RT - 0.06]}>
-            <planeGeometry args={[W, 0.12]} />
-            <meshBasicMaterial color={GOLD} transparent opacity={0.75} depthWrite={false} />
-          </mesh>
-        </>
-      )}
+      {/* ── while a card is held: your half lit, theirs washed red ─────
+          Seat 0 owns the low-z half, seat 1 the high-z half. The red wash says
+          "not here" at a glance, the way card battlers mark enemy ground. */}
+      {placing && (() => {
+        const ownZ = seat === 0 ? RT / 2 : (RB + H) / 2;
+        const foeZ = seat === 0 ? (RB + H) / 2 : RT / 2;
+        const lineZ = seat === 0 ? RT - 0.06 : RB + 0.06;
+        return (
+          <>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[W / 2, 0.05, ownZ]}>
+              <planeGeometry args={[W, seat === 0 ? RT : H - RB]} />
+              <meshBasicMaterial ref={placeRef} color="#bfe9ff" transparent opacity={0.12} depthWrite={false} />
+            </mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[W / 2, 0.05, foeZ]}>
+              <planeGeometry args={[W, seat === 0 ? H - RB : RT]} />
+              <meshBasicMaterial color="#ff3b5c" transparent opacity={0.16} depthWrite={false} />
+            </mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[W / 2, 0.055, lineZ]}>
+              <planeGeometry args={[W, 0.12]} />
+              <meshBasicMaterial color={GOLD} transparent opacity={0.75} depthWrite={false} />
+            </mesh>
+          </>
+        );
+      })()}
 
       {/* ── banners on the frame ───────────────────────────────────── */}
       {[0, 1].map((side) => (

@@ -519,7 +519,7 @@ export function SceneContents({ perspective, placing, marker, spots = [] }: {
     {/* The arena draws its own canvas textures, so it never suspends.
         Units load separately — the field must never wait on meshes. */}
     <World />
-    <Arena placing={placing} />
+    <Arena placing={placing} seat={perspective} />
     <Suspense fallback={null}>
       <UnitsBillboard />
     </Suspense>

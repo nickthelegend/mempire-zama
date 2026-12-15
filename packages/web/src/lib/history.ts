@@ -19,3 +19,12 @@ export function rememberMatch(p: Played) {
     /* ignore */
   }
 }
+/** Drop a battle the relay no longer knows (it never reached the chain's end), so Home stops linking to it. */
+export function forgetMatch(id: string) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(playedMatches().filter((m) => m.id !== id)));
+    if (localStorage.getItem("mempire.lastMatch.v1") === id) localStorage.removeItem("mempire.lastMatch.v1");
+  } catch {
+    /* ignore */
+  }
+}

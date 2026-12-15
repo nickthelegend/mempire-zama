@@ -1,3 +1,4 @@
+import { forgetMatch } from "../lib/history";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Hex } from "viem";
 import { Btn, Card, Ribbon } from "../components/kit.tsx";
@@ -64,6 +65,12 @@ function usePoll(id: string, address: Hex) {
         fails.current = 0;
         setErr(null);
       } catch (e) {
+        if (/Match not found/i.test((e as Error).message)) {
+          // Not a blip: the relay has no such battle (an id typo, or one lost before matches were saved). Stop polling.
+          forgetMatch(id);
+          if (on) setErr("This battle doesn't exist on the relay. Start a new one from Home.");
+          return;
+        }
         // One blip (Traefik while the relay seals) is normal: only show an error after 3 misses in a row.
         if (on && ++fails.current >= 3) setErr((e as Error).message);
       }
@@ -228,6 +235,7 @@ export function Battle({ id }: { id: string }) {
   const [sel, setSel] = useState<number | null>(null);
   const [sealing, setSealing] = useState<{ ms?: number; err?: string; busy: boolean; step?: "sending" } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [leaveArmed, setLeaveArmed] = useState(false);
   const [trap, setTrap] = useState<number>(NO_TRAP);
   const [traps, setTraps] = useState<Record<number, number>>(() => loadTraps(id));
   useEffect(() => {
@@ -567,12 +575,12 @@ export function Battle({ id }: { id: string }) {
   const handReady = !!hand && hand.wave === match.wave;
   const phaseLabel = view.playing
     ? "In play · 2×"
-    : match.phase === "deck" ? "Sealing decks"
-    : match.phase === "dealing" ? "Shuffling under FHE"
-    : match.phase === "sealing" ? (mySealed ? (match.sealed[1 - mySeat] ? "Both sealed" : `Waiting for ${foe?.name ?? "them"}`) : handReady || spectator ? "Your move" : "Dealing your hand")
-    : match.phase === "revealing" ? "Decrypting the wave"
-    : match.phase === "settling" ? "Settling on-chain"
-    : match.phase === "chest" ? "Rolling your chest"
+    : match.phase === "deck" ? "Decks"
+    : match.phase === "dealing" ? "FHE shuffle"
+    : match.phase === "sealing" ? (spectator ? (match.sealed[0] && match.sealed[1] ? "Both sealed" : "Players choosing") : mySealed ? (match.sealed[1 - mySeat] ? "Both sealed" : "Their move") : handReady ? "Your move" : "Dealing hand")
+    : match.phase === "revealing" ? "Revealing"
+    : match.phase === "settling" ? "Settling"
+    : match.phase === "chest" ? "Chest"
     : match.phase === "error" ? "Error" : "Battle over";
 
   return (
@@ -644,7 +652,17 @@ export function Battle({ id }: { id: string }) {
       </div>
 
       <header className="bhud" ref={hudRef}>
-        <button className="round" onClick={() => go("/")} aria-label="Leave the arena">✕</button>
+        <button
+          className={`round ${leaveArmed ? "armed" : ""}`}
+          onClick={() => {
+            // Mid-battle, the first tap only warns: the match keeps running on-chain and missed waves play nothing.
+            if (over || spectator || leaveArmed || !["deck", "dealing", "sealing", "revealing"].includes(match.phase)) return go("/");
+            setLeaveArmed(true);
+            setToast("Tap ✕ again to leave. The battle goes on without you: missed waves play nothing.");
+            setTimeout(() => setLeaveArmed(false), 2600);
+          }}
+          aria-label={leaveArmed ? "Tap again to leave the battle" : "Leave the arena"}
+        >✕</button>
         <div className="foechip">
           <img className="foeav" src="/ui/wave.webp" alt="" />
           <div>
@@ -654,7 +672,7 @@ export function Battle({ id }: { id: string }) {
         </div>
         <div className="wavepill">
           <b>{match.phase === "deck" || match.phase === "dealing" ? "SETUP" : view.playing ? (shownWave >= TOTAL_WAVES ? "SUDDEN DEATH" : `WAVE ${shownWave + 1}/${TOTAL_WAVES}`) : match.suddenDeath && match.wave >= TOTAL_WAVES ? "SUDDEN DEATH" : `WAVE ${waveNo > TOTAL_WAVES ? TOTAL_WAVES : waveNo}/${TOTAL_WAVES}`}</b>
-          <span>{phaseLabel}{match.phase === "sealing" && match.deadline && !view.playing && (handReady || mySealed) && !(match.sealed?.[0] && match.sealed?.[1]) ? ` · ${Math.max(0, Math.ceil((match.deadline - now) / 1000))}s` : ""}</span>
+          <span>{phaseLabel}</span>
         </div>
         <div className="crownpill" aria-label={`Crowns: you ${view.crowns[mySeat]}, them ${view.crowns[1 - mySeat]}`}>
           <b className="blue">{view.crowns[mySeat]}<small>YOU</small></b>

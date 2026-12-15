@@ -635,3 +635,6 @@ details.why p { margin: 0; line-height: 1.5; }
 .board li { grid-template-rows: auto; padding: 10px 12px; }
 .board .rank { grid-row: auto; }
 .board .bw small { font-size: 11px; white-space: nowrap; }
+
+/* ✕ armed: second tap leaves */
+.bhud .round.armed { background: #ff3b5c; border-color: #ffd0d8; color: #fff; }

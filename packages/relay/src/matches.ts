@@ -153,8 +153,23 @@ export function createMatches() {
     return it;
   }
 
+  /** Plain words for the failures a player can actually hit; the raw message stays in the relay log. */
+  function friendly(raw: string): string {
+    const rules: [RegExp, string][] = [
+      [/insufficient funds|exceeds the balance/i, "The relayer is out of Sepolia ETH for gas. Setup required: top it up, then start a new battle."],
+      [/NOT_ENTITLED|not entitled/i, "The Zama KMS refused a decryption this key isn't allowed to read."],
+      [/relayer|KMS|gateway|decrypt/i, "Zama's decryption service didn't answer in time. Your moves are safe on-chain; start a rematch to keep playing."],
+      [/BadPhase|0x301c306b|BadWave|0x9760fdab/i, "The chain moved on before this step landed (another transaction got there first)."],
+      [/timeout|timed out|fetch failed|ECONN|503|502|429/i, "The Sepolia RPC stopped answering for a while. Your moves are safe on-chain; start a rematch to keep playing."],
+    ];
+    const hit = rules.find(([re]) => re.test(raw));
+    return hit ? hit[1] : raw;
+  }
+
   function fail(it: Internal, e: unknown) {
-    const msg = errMsg(e);
+    const raw = errMsg(e);
+    const msg = friendly(raw);
+    if (msg !== raw) console.error(`[match ${it.m.id}] raw: ${raw}`);
     console.error(`[match ${it.m.id}] ${msg}`);
     it.m.phase = "error";
     it.m.error = msg;
