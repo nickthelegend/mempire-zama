@@ -80,6 +80,15 @@ export function spotToXY(seat: Seat, archetype: number, spot: number): { x: numb
   return { x, y: seat === 0 ? y : ARENA_H - y };
 }
 
+/** Fog-of-war bits in a revealed spot byte (contract: spot | ambushed << 3 | surge << 4) → engine flags. */
+export const AMBUSHED_BIT = 8;
+export const SURGED_BIT = 16;
+export const fogOf = (spotByte: number) => ((spotByte & AMBUSHED_BIT) ? 1 : 0) | ((spotByte & SURGED_BIT) ? 2 : 0);
+/** Ambush lanes: 0 left, 1 right, 2 centre, 3 none. Unit spots 0-2 left, 3-5 right, 6-7 centre. */
+export const NO_TRAP = 3;
+export const LANE_NAMES = ['left', 'right', 'centre'] as const;
+export const laneOfSpot = (spot: number) => ((spot & 7) < 3 ? 0 : (spot & 7) < 6 ? 1 : 2);
+
 /** The tick a wave's play lands on. */
 export const playTick = (wave: number, play: number) => wave * WAVE_TICKS + play * PLAY_GAP_TICKS;
 /** Step to this tick to evaluate the result after `waves` waves (the end check runs on the bell tick itself). */
@@ -95,8 +104,10 @@ export function eventsOf(waves: Wave[]): InputEvent[] {
         const card = w.cards[i];
         if (card === undefined || card === NONE || card >= ROSTER_SIZE) continue;
         const mc = matchCardOf(card);
-        const { x, y } = spotToXY(seat, mc.archetype, w.spots[i] ?? 0);
-        out.push({ tick: playTick(wi, j), player: seat, deckIndex: card, x, y, card: mc });
+        const raw = w.spots[i] ?? 0;
+        const { x, y } = spotToXY(seat, mc.archetype, raw & 7);
+        const flags = fogOf(raw);
+        out.push({ tick: playTick(wi, j), player: seat, deckIndex: card, x, y, card: mc, ...(flags ? { flags } : {}) });
       }
     }
   });

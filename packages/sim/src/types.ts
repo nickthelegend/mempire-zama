@@ -144,6 +144,8 @@ export interface PendingSpell {
   explodeTick: number;
   level: number;
   cardIndex: number;
+  /** Damage percent (a surging seat's spells hit 135%). */
+  pct?: number;
 }
 
 export interface PlayerSim {
@@ -185,4 +187,6 @@ export interface InputEvent {
   y: number;
   /** freeHand formats only: the card being played (the contract enforced the hand). */
   card?: MatchCard;
+  /** Sealed Waves fog of war (revealed by the contract): bit 0 ambushed, bit 1 surge. */
+  flags?: number;
 }

@@ -94,3 +94,35 @@ test('finalResult: winner and crowns come from the towers', () => {
   assert.equal(matchCardOf(id('BTC')).coinId, 'BTC');
   assert.equal(matchCardOf(id('BTC')).level, 1);
 });
+
+test('fog of war: an ambushed unit spawns at 55% HP, a surging one at 135%; plain spots replay exactly as before', () => {
+  const eth = id('ETH');
+  const at = (spot: number) => {
+    const w: Wave = { cards: [eth, NONE, NONE, NONE], spots: [spot, 0, 0, 0] };
+    const s = replay(7, null, [w], playTick(0, 0) + 1);
+    const u = s.units.find((x) => x.owner === 0)!;
+    return { hp: u.hp, x: u.x, y: u.y };
+  };
+  const plain = at(1);
+  const ambushed = at(1 | 8);
+  const surged = at(1 | 16);
+  const both = at(1 | 8 | 16);
+  assert.equal(ambushed.hp, Math.floor((plain.hp * 55) / 100));
+  assert.equal(surged.hp, Math.floor((plain.hp * 135) / 100));
+  assert.equal(both.hp, Math.floor((Math.floor((plain.hp * 55) / 100) * 135) / 100));
+  // The flag bits never move the drop spot.
+  assert.deepEqual([ambushed.x, ambushed.y], [plain.x, plain.y]);
+  assert.deepEqual([both.x, both.y], [plain.x, plain.y]);
+});
+
+test('fog of war: a surging spell hits harder; an ambush never touches spells', () => {
+  const pepe = id('PEPE');
+  const hit = (spot: number) => {
+    const w: Wave = { cards: [pepe, NONE, NONE, NONE], spots: [spot, 0, 0, 0] };
+    const s = replay(9, null, [w], WAVE_TICKS);
+    return s.towers[3].hp; // seat 1's left princess (spell spot 0)
+  };
+  const base = hit(0);
+  assert.ok(hit(16) < base, 'surge spell deals more tower damage');
+  assert.equal(hit(8), base, 'ambush never touches spells');
+});

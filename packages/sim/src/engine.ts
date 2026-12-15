@@ -23,6 +23,19 @@ export const BRIDGE_HALF_W = fp(0.9);
 const UNIT_RADIUS = fp(0.35);
 const TOWER_RADIUS: Record<string, number> = { princess: fp(1.0), king: fp(1.4) };
 
+/** Sealed Waves fog of war: an ambushed unit spawns at 55% HP; a surging seat's units spawn at 135% HP and its
+ *  spells hit 135% as hard. Both come from the contract's revealed spot byte, so a replay applies them identically. */
+export const FOG_AMBUSHED = 1;
+export const FOG_SURGE = 2;
+export const AMBUSH_HP_PCT = 55;
+export const SURGE_PCT = 135;
+function fogHp(hp: number, flags: number): number {
+  let v = hp;
+  if (flags & FOG_AMBUSHED) v = Math.floor((v * AMBUSH_HP_PCT) / 100);
+  if (flags & FOG_SURGE) v = Math.floor((v * SURGE_PCT) / 100);
+  return v;
+}
+
 const PRINCESS = { hp: 1500, damage: 95, hitTicks: 16, rangeFP: fp(7.0) };
 const KING = { hp: 2400, damage: 105, hitTicks: 20, rangeFP: fp(7.0) };
 const SPELL_TOWER_DAMAGE_PCT = 40; // spells hit towers at reduced effect
@@ -150,12 +163,13 @@ function applyInput(state: SimState, ev: InputEvent): void {
       owner: ev.player, x, y,
       explodeTick: state.tick + def.spellDelayTicks,
       level: card.level, cardIndex: deckIdx,
+      ...((ev.flags ?? 0) & FOG_SURGE ? { pct: SURGE_PCT } : {}),
     });
     return;
   }
   for (let i = 0; i < def.count; i++) {
     const [ox, oy] = SPAWN_OFFSETS[i % SPAWN_OFFSETS.length];
-    const hp = scaleByLevel(def.hp, card.level);
+    const hp = fogHp(scaleByLevel(def.hp, card.level), ev.flags ?? 0);
     state.units.push({
       id: state.nextUnitId++,
       owner: ev.player,
@@ -366,7 +380,7 @@ function stepSpells(state: SimState): void {
       continue;
     }
     const def = ARCHETYPES[Archetype.Spell];
-    const dmg = scaleByLevel(def.damage, s.level);
+    const dmg = Math.floor((scaleByLevel(def.damage, s.level) * (s.pct ?? 100)) / 100);
     dealSplash(state, s.owner, s.x, s.y, def.splashFP, dmg);
     const towerDmg = Math.floor((dmg * SPELL_TOWER_DAMAGE_PCT) / 100);
     for (let i = 0; i < state.towers.length; i++) {
